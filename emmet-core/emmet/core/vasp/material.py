@@ -1,7 +1,9 @@
 """Core definition of a Materials Document"""
 
-from typing import Self, cast
+from typing import Self, cast, Any
 from collections.abc import Mapping
+from itertools import groupby
+from functools import partial
 
 from pydantic import BaseModel, Field
 from emmet.core.io.pymatgen import SpacegroupAnalyzer, oxide_type, StructureMatcher
@@ -28,6 +30,7 @@ class BlessedCalcs(BaseModel, populate_by_name=True):
     PBESol: ComputedStructureEntryType | None = Field(None, alias="PBEsol")
     SCAN: ComputedStructureEntryType | None = Field(None)
     R2SCAN: ComputedStructureEntryType | None = Field(None, alias="r2SCAN")
+    R2SCAN_PBE_64: ComputedStructureEntryType | None = Field(None)
     HSE: ComputedStructureEntryType | None = Field(None, alias="HSE06")
 
 
@@ -44,11 +47,9 @@ class MaterialsDoc(CoreMaterialsDoc):
         None,
         description="Run types for all the calculations that make up this material",
     )
-
     origins: list[PropertyOrigin] | None = Field(
         None, description="Struct array for tracking the provenance of properties"
     )
-
     entries: BlessedCalcs | None = Field(
         None, description="Dictionary for tracking entries for VASP calculations"
     )
@@ -97,7 +98,9 @@ class MaterialsDoc(CoreMaterialsDoc):
         calc_types = {task.task_id: task.calc_type for task in task_group}
 
         structure_optimizations = [
-            task for task in task_group if task.task_type == TaskType.Structure_Optimization  # type: ignore
+            task
+            for task in task_group
+            if task.task_type == TaskType.Structure_Optimization  # type: ignore
         ]
         statics = [task for task in task_group if task.task_type == TaskType.Static]  # type: ignore
         structure_calcs = (
@@ -106,8 +109,8 @@ class MaterialsDoc(CoreMaterialsDoc):
             else structure_optimizations
         )
 
-        validity_check = [doc for doc in structure_calcs if doc.is_valid]
-        if not validity_check:
+        valid_docs = [doc for doc in structure_calcs if doc.is_valid]
+        if not valid_docs:
             raise ValueError("Group must contain at least one valid task")
 
         # Material ID
@@ -120,11 +123,13 @@ class MaterialsDoc(CoreMaterialsDoc):
 
         # Always prefer a static over a structure opt
         structure_task_quality_scores = {"Structure Optimization": 1, "Static": 2}
+        _SPECIAL_TAGS = ["LASPH", "ISPIN"]
 
-        def _structure_eval(task: ValidationTaskDoc):
+        def _eval(task: ValidationTaskDoc, entry_eval: bool = False):
             """
             Helper function to order structures optimization and statics calcs by
-            - Functional Type
+            - Functional Type (optional, skip when evaluating entries
+                               since entries are grouped by functional)
             - Spin polarization
             - Special Tags
             - Energy
@@ -133,7 +138,6 @@ class MaterialsDoc(CoreMaterialsDoc):
             assert task.input is not None and task.output is not None
             assert task.run_type is not None and task.task_type is not None
             task_run_type = task.run_type
-            _SPECIAL_TAGS = ["LASPH", "ISPIN"]
             special_tags = sum(
                 (
                     task.input.parameters.get(tag, False)
@@ -143,15 +147,19 @@ class MaterialsDoc(CoreMaterialsDoc):
                 for tag in _SPECIAL_TAGS
             )
 
+            struct_score = -1 * structure_quality_scores.get(task_run_type.value, 0)
+            task_score = -1 * structure_task_quality_scores.get(task.task_type.value, 0)
+            tag_score = -1 * special_tags
+            energy_score = task.output.energy_per_atom
+
             return (
-                -1 * int(task.is_valid),
-                -1 * structure_quality_scores.get(task_run_type.value, 0),
-                -1 * structure_task_quality_scores.get(task.task_type.value, 0),
-                -1 * special_tags,
-                task.output.energy_per_atom,
+                (task_score, tag_score, energy_score)
+                if entry_eval
+                else (struct_score, task_score, tag_score, energy_score)
             )
 
-        best_structure_calc = sorted(structure_calcs, key=_structure_eval)[0]
+        structure_calcs.sort(key=_eval)
+        best_structure_calc = structure_calcs[0]
         assert best_structure_calc.output is not None
         structure = best_structure_calc.output.structure
         assert structure is not None
@@ -181,87 +189,74 @@ class MaterialsDoc(CoreMaterialsDoc):
         ]
 
         # Entries
-        # **current materials docs must contain at last one GGA or GGA+U entry
+        def _entry(task_doc: ValidationTaskDoc) -> dict[str, Any]:
+            assert task_doc.input is not None
+            assert task_doc.output is not None
+            assert task_doc.output.structure is not None
+            return {
+                "@class": "ComputedStructureEntry",
+                "@module": "pymatgen.entries.computed_entries",
+                "composition": task_doc.output.structure.composition,
+                "correction": 0.0,
+                "data": {
+                    "aspherical": (task_doc.input.parameters or {}).get("LASPH", False),
+                    "last_updated": str(utcnow()),
+                    "oxide_type": oxide_type(task_doc.output.structure),
+                    "material_id": material_id,
+                    "task_id": task_doc.task_id,
+                },
+                "energy": task_doc.output.energy,
+                "entry_id": f"{material_id}-{run_type}",
+                "parameters": {
+                    "hubbards": task_doc.input.hubbards,
+                    "is_hubbard": task_doc.input.is_hubbard,
+                    "potcar_spec": (
+                        [dict(d) for d in task_doc.input.potcar_spec]
+                        if task_doc.input.potcar_spec
+                        else []
+                    ),
+                    "run_type": str(task_doc.run_type),
+                },
+                "structure": task_doc.output.structure,
+            }
 
-        # Always prefer a static over a structure opt
-        entry_task_quality_scores = {"Structure Optimization": 1, "Static": 2}
-
-        def _entry_eval(task: ValidationTaskDoc):
-            """
-            Helper function to order entries and statics calcs by
-            - Spin polarization
-            - Special Tags
-            - Energy
-            """
-
-            assert task.input is not None and task.output is not None
-            assert task.task_type is not None
-            _SPECIAL_TAGS = ["LASPH", "ISPIN"]
-            special_tags = sum(
-                (
-                    task.input.parameters.get(tag, False)
-                    if task.input.parameters
-                    else False
-                )
-                for tag in _SPECIAL_TAGS
-            )
-
-            return (
-                -1 * int(task.is_valid),
-                -1 * entry_task_quality_scores.get(task.task_type.value, 0),
-                -1 * special_tags,
-                task.output.energy_per_atom,
-            )
-
-        # Entries
-        # **current materials docs must contain at last one GGA or GGA+U entry
         entries = {}
-        all_run_types = set(run_types.values())
-
-        for rt in all_run_types:
-            relevant_calcs = sorted(
-                [doc for doc in structure_calcs if doc.run_type == rt and doc.is_valid],
-                key=_entry_eval,
-            )
+        valid_docs.sort(key=lambda x: x.run_type)
+        for run_type, group in groupby(valid_docs, key=lambda x: x.run_type):
+            relevant_calcs = list(group)
 
             if relevant_calcs:
-                best_task_doc = relevant_calcs[0]
-                assert best_task_doc.input is not None
-                assert best_task_doc.output is not None
-                assert best_task_doc.output.structure is not None
-                entry = {
-                    "@class": "ComputedStructureEntry",
-                    "@module": "pymatgen.entries.computed_entries",
-                    "composition": best_task_doc.output.structure.composition,
-                    "correction": 0.0,
-                    "data": {
-                        "aspherical": (best_task_doc.input.parameters or {}).get(
-                            "LASPH", False
-                        ),
-                        "last_updated": str(utcnow()),
-                        "oxide_type": oxide_type(best_task_doc.output.structure),
-                        "material_id": material_id,
-                        "task_id": best_task_doc.task_id,
-                    },
-                    "energy": best_task_doc.output.energy,
-                    "entry_id": f"{material_id}-{rt}",
-                    "parameters": {
-                        "hubbards": best_task_doc.input.hubbards,
-                        "is_hubbard": best_task_doc.input.is_hubbard,
-                        "potcar_spec": (
-                            [dict(d) for d in best_task_doc.input.potcar_spec]
-                            if best_task_doc.input.potcar_spec
-                            else []
-                        ),
-                        "run_type": str(best_task_doc.run_type),
-                    },
-                    "structure": best_task_doc.output.structure,
-                }
-                entries[rt] = entry
+                if run_type == RunType.r2SCAN:
+                    PBE_64 = (6, 4)
+                    for calc in relevant_calcs:
+                        calc.vasp_version = (  # type: ignore[invalid-assignment]
+                            # only need (major, minor) for checking vasp epoch
+                            tuple(int(i) for i in calc.vasp_version.split(".")[:2])
+                            if calc.vasp_version
+                            else (0,)  # arbitrary default, anything < PBE_64 for cmp
+                        )
+
+                    relevant_calcs.sort(key=lambda x: x.vasp_version < PBE_64)  # type: ignore[unsupported-operator]
+                    for _bool, group in groupby(relevant_calcs, lambda x: x < PBE_64):  # type: ignore[unsupported-operator]
+                        group = list(group)
+                        group.sort(key=partial(_eval, entry_eval=True))
+                        if _bool:
+                            entries[RunType.r2SCAN] = _entry(group[0])
+                        else:
+                            entries["R2SCAN_PBE_64"] = _entry(group[0])
+
+                else:
+                    relevant_calcs.sort(key=partial(_eval, entry_eval=True))
+                    entries[run_type] = _entry(relevant_calcs[0])
 
         if not any(
             run_type in entries
-            for run_type in (RunType.GGA, RunType.GGA_U, RunType.r2SCAN)
+            for run_type in (
+                RunType.GGA,
+                RunType.GGA_U,
+                RunType.r2SCAN,
+                "R2SCAN_PBE_64",
+            )
         ):
             raise ValueError(
                 "Individual material entry must contain at least one GGA, GGA+U, or r2SCAN calculation"
@@ -325,7 +320,8 @@ class MaterialsDoc(CoreMaterialsDoc):
 
         # Choose any random structure for metadata
         structure = SpacegroupAnalyzer(
-            task_group[0].output.structure, symprec=0.1  # type: ignore[union-attr]
+            task_group[0].output.structure,
+            symprec=0.1,  # type: ignore[union-attr]
         ).get_conventional_standard_structure()
 
         origins = [
