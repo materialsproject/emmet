@@ -84,7 +84,7 @@ class ThermoDoc(PropertyDoc):
 
     property_name: str = "thermo"
 
-    thermo_type: ThermoType | RunType = Field(
+    thermo_type: ThermoType = Field(
         ...,
         description="Functional types of calculations involved in the energy mixing scheme.",
     )
@@ -163,7 +163,7 @@ class ThermoDoc(PropertyDoc):
     def from_entries(
         cls,
         entries: Sequence[ComputedEntry | ComputedStructureEntry],
-        thermo_type: ThermoType | RunType,
+        thermo_type: ThermoType,
         phase_diagram: PhaseDiagram | None = None,
         use_max_chemsys: bool = False,
         **kwargs,
@@ -172,7 +172,7 @@ class ThermoDoc(PropertyDoc):
 
         Args:
             entries (list[ComputedEntry| ComputedStructureEntry]): list of Entry objects
-            thermo_type (ThermoType | RunType): Thermo type
+            thermo_type (ThermoType): Thermo type
             phase_diagram (PhaseDiagram | None, optional): Already built phase diagram. Defaults to None.
             use_max_chemsys (bool, optional): Whether to only produce thermo docs for materials
                 that match the largest chemsys represented in the list. Defaults to False.
@@ -297,7 +297,9 @@ class ThermoDoc(PropertyDoc):
 
             docs.append(
                 ThermoDoc.from_structure(
-                    meta_structure=blessed_entry.structure, **d, **kwargs  # type: ignore[attr-defined]
+                    meta_structure=blessed_entry.structure,
+                    **d,
+                    **kwargs,  # type: ignore[attr-defined]
                 )
             )
 
@@ -330,7 +332,9 @@ class ThermoDoc(PropertyDoc):
         pd_computed_data = pd.computed_data
         pd_computed_data["all_entries"] = entries
         new_pd = PhaseDiagram(
-            entries, elements=pd.elements, computed_data=pd_computed_data  # type: ignore[arg-type]
+            entries,
+            elements=pd.elements,
+            computed_data=pd_computed_data,  # type: ignore[arg-type]
         )
         return new_pd
 
@@ -353,7 +357,7 @@ class PhaseDiagramDoc(BaseModel):
         description="Dash-delimited string of elements in the material",
     )
 
-    thermo_type: ThermoType | RunType = Field(
+    thermo_type: ThermoType = Field(
         ...,
         description="Functional types of calculations involved in the energy mixing scheme.",
     )

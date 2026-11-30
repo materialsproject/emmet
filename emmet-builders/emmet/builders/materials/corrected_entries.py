@@ -1,13 +1,14 @@
 import copy
 import logging
 import warnings
+from itertools import filterfalse
 
 from pydantic import BaseModel, Field
 from emmet.core.io.pymatgen import Compatibility
 
 from emmet.builders.utils import HiddenPrints
 from emmet.core.corrected_entries import CorrectedEntriesDoc
-from emmet.core.thermo import ThermoType
+from emmet.core.types.enums import ThermoType
 from emmet.core.types.pymatgen_types.computed_entries_adapter import (
     ComputedStructureEntryType,
 )
@@ -49,7 +50,19 @@ def build_corrected_entries_doc(
             entries have the same functional, no corrections will be applied and
             entries will simply be passed through to CorrectedEntriesDoc constructor.
     """
-    all_entry_types = {str(e.data["run_type"]) for e in input.entries}
+    # assumes some form of run_type/thermo_type has been copied into each
+    # entries `data` struct (`entry.data`)
+    #
+    # entry run types can be `emmet.core.vasp.materials.BlessedCalcs` keys or
+    # `emmet.core.vasp.calc_types.enums.RunType`, both are case-insensitive
+    # and narrow to the same where it matters:
+    #    (GGA_U, GGA+U) ->  GGA+U
+    #    (r2SCAN , R2SCAN) -> r2SCAN
+    #
+    # exceptions are HSE and R2SCAN_PBE_64 in the keys of BlessedCalcs,
+    # R2SCAN_PBE_64 is the only case with special handling here
+
+    all_entry_types = {e.data["run_type"] for e in input.entries}
 
     elements = sorted(
         set([el.symbol for e in input.entries for el in e.composition.elements])
@@ -58,21 +71,40 @@ def build_corrected_entries_doc(
 
     corrected_entries = {}
 
+    R2SCAN = ThermoType.R2SCAN
+    PBE_64 = ThermoType.R2SCAN_PBE_64
+
     for compatibility in compatibilities:
         if compatibility is not None:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
                 with HiddenPrints():
                     if getattr(compatibility, "name", None) == "MP DFT mixing scheme":
-                        thermo_type = str(ThermoType.GGA_GGA_U_R2SCAN)
+                        # mixing corrections aren't proven for PBE_64 entries,
+                        # they get their own bin
+                        if PBE_64 in all_entry_types:
+                            corrected_entries[str(PBE_64)] = list(
+                                filter(
+                                    lambda x: x.data["run_type"] == PBE_64,
+                                    input.entries,
+                                )
+                            )
 
-                        if "R2SCAN" in all_entry_types:
-                            only_scan_pd_entries = [
-                                e
-                                for e in input.entries
-                                if str(e.data["run_type"]) == "R2SCAN"
-                            ]
-                            corrected_entries["R2SCAN"] = only_scan_pd_entries
+                            input.entries = list(
+                                filterfalse(
+                                    lambda x: x.data["run_type"] == PBE_64,
+                                    input.entries,
+                                )
+                            )
+
+                        thermo_type = ThermoType.GGA_GGA_U_R2SCAN
+                        if R2SCAN in all_entry_types:
+                            corrected_entries[str(R2SCAN)] = list(
+                                filter(
+                                    lambda x: x.data["run_type"] == R2SCAN,
+                                    input.entries,
+                                )
+                            )
 
                             pd_entries = compatibility.process_entries(
                                 copy.deepcopy(input.entries),
@@ -84,12 +116,12 @@ def build_corrected_entries_doc(
                             pd_entries = []
 
                     elif getattr(compatibility, "name", None) == "MP2020":
-                        thermo_type = str(ThermoType.GGA_GGA_U)
+                        thermo_type = ThermoType.GGA_GGA_U
                         pd_entries = compatibility.process_entries(
                             copy.deepcopy(input.entries), verbose=False
                         )
                     else:
-                        thermo_type = str(ThermoType.UNKNOWN)
+                        thermo_type = ThermoType.UNKNOWN
                         pd_entries = compatibility.process_entries(
                             copy.deepcopy(input.entries), verbose=False
                         )

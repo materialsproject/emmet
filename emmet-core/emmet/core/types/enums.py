@@ -201,12 +201,13 @@ class BatteryType(str, ValueEnum):
     conversion = "conversion"
 
 
-class ThermoType(ValueEnum):
+class ThermoType(IgnoreCaseEnum):
     """Thermodynamic hull types used in the database."""
 
     GGA_GGA_U = "GGA_GGA+U"
     GGA_GGA_U_R2SCAN = "GGA_GGA+U_R2SCAN"
     R2SCAN = "R2SCAN"
+    R2SCAN_PBE_64 = "R2SCAN_PBE_64"
     UNKNOWN = "UNKNOWN"
 
 
