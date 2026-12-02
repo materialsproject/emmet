@@ -1,19 +1,24 @@
-from itertools import groupby
+import logging
+from itertools import groupby, chain
 from collections.abc import Iterator
 
 from emmet.core.io.pymatgen import Structure
 
 from emmet.builders.settings import EmmetBuildSettings
+from emmet.builders.utils import filter_map
 from emmet.core.tasks import ValidationTaskDoc
 from emmet.core.utils import group_structures, undeform_structure
 from emmet.core.vasp.calc_types import TaskType
 from emmet.core.vasp.material import MaterialsDoc
 
+logger = logging.getLogger(__name__)
+
 
 def build_material_docs(
     input_documents: list[ValidationTaskDoc],
     settings: EmmetBuildSettings = EmmetBuildSettings(),
-) -> list[MaterialsDoc]:
+    **kwargs,
+) -> Iterator[MaterialsDoc]:
     """
     Aggregate ValidationTaskDocs into MaterialsDocs by chemical formula.
     Caller is responsible for creating ValidationTaskDoc instances within
@@ -31,33 +36,66 @@ def build_material_docs(
         settings: Builder configuration settings, defaults defined in EmmetBuildSettings.
             Relevant settings: VASP_STRUCTURE_QUALITY_SCORES, VASP_USE_STATICS,
             VASP_ALLOWED_VASP_TYPES, LTOL, STOL, ANGLE_TOL, and SYMPREC.
+        **kwargs: Forwarded to ``MaterialsDoc.from_tasks`` (and to
+            ``MaterialsDoc.construct_deprecated_material`` on failure), overriding
+            the corresponding ``settings`` values (structure_quality_scores,
+            use_statics). Also accepts ``filter_map`` options: ``log_extra``,
+            ``_safe``, ``_default``. Unknown keys are silently ignored (e.g. a typo
+            like ``commercial_licence``). See ``MaterialsDoc.from_tasks`` for the
+            reserved keys that raise TypeError.
 
     Returns:
-        list[MaterialsDoc]
+        Iterator[MaterialsDoc]
     """
 
-    input_documents.sort(key=lambda x: x.formula_pretty or "")
-    materials = []
-    for _, _group in groupby(input_documents, key=lambda x: x.formula_pretty):
-        # TODO: logging - task_ids = [task.task_id for task in group]
-        group = list(_group)
-        task_transformations = [task.transformations for task in group]
-        grouped_tasks = filter_and_group_tasks(group, task_transformations, settings)
-        for task_group in grouped_tasks:
+    def _build(
+        formula_group: list[ValidationTaskDoc], settings: EmmetBuildSettings, **kwargs
+    ) -> list[MaterialsDoc]:
+        materials = []
+        task_transformations = [task.transformations for task in formula_group]
+        for task_group in filter_and_group_tasks(
+            formula_group, task_transformations, settings
+        ):
             try:
                 doc = MaterialsDoc.from_tasks(
                     task_group,
-                    structure_quality_scores=settings.VASP_STRUCTURE_QUALITY_SCORES,
-                    use_statics=settings.VASP_USE_STATICS,
+                    **{
+                        "structure_quality_scores": settings.VASP_STRUCTURE_QUALITY_SCORES,
+                        "use_statics": settings.VASP_USE_STATICS,
+                        **kwargs,
+                    },
                 )
-                materials.append(doc)
             except Exception as e:
-                # TODO: logging - failed_ids = list({t_.task_id for t_ in task_group})
-                doc = MaterialsDoc.construct_deprecated_material(task_group)
+                doc = MaterialsDoc.construct_deprecated_material(task_group, **kwargs)
                 doc.warnings.append(str(e))
-                materials.append(doc)
+                logger.warning(
+                    "Failed making material for %s. Inserted as deprecated material: %s",
+                    [t.task_id for t in task_group],
+                    doc.material_id,
+                    extra={
+                        "task_ids": [str(t.task_id) for t in task_group],
+                        "material_id": str(doc.material_id),
+                    },
+                )
 
-    return materials
+            materials.append(doc)
+
+        return materials
+
+    input_documents.sort(key=lambda x: x.formula_pretty or "")
+    formula_groups = [
+        list(group)
+        for _, group in groupby(input_documents, key=lambda x: x.formula_pretty)
+    ]
+
+    yield from chain.from_iterable(
+        filter_map(
+            _build,
+            formula_groups,
+            settings=settings,
+            **kwargs,
+        )
+    )
 
 
 def _get_structure(

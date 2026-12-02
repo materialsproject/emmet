@@ -63,6 +63,7 @@ class MaterialsDoc(CoreMaterialsDoc):
         ] = SETTINGS.VASP_STRUCTURE_QUALITY_SCORES,
         use_statics: bool = SETTINGS.VASP_USE_STATICS,
         commercial_license: bool = True,
+        **kwargs,
     ) -> Self:
         """
         Converts a group of tasks into one material
@@ -72,6 +73,13 @@ class MaterialsDoc(CoreMaterialsDoc):
             structure_quality_scores: quality scores for various calculation types
             use_statics: Use statics to define a material
             commercial_license: Whether the data should be licensed with BY-C (otherwise BY-NC).
+            **kwargs: Additional fields passed through to ``MaterialsDoc.from_structure``.
+                Unknown keys are ignored. The following are computed by this method
+                and must not be supplied (raises TypeError): task_group, meta_structure,
+                structure, material_id, last_updated, created_at, task_ids, calc_types,
+                run_types, task_types, initial_structures, deprecated, deprecated_tasks,
+                origins, entries, builder_meta. Use ``commercial_license`` to control
+                the license in ``builder_meta``.
         """
         if len(task_group) == 0:
             raise Exception("Must have more than one task in the group.")
@@ -283,6 +291,7 @@ class MaterialsDoc(CoreMaterialsDoc):
             origins=origins,
             entries=entries,
             builder_meta=builder_meta,
+            **kwargs,
         )
 
     @classmethod
@@ -290,6 +299,7 @@ class MaterialsDoc(CoreMaterialsDoc):
         cls,
         task_group: list[ValidationTaskDoc],
         commercial_license: bool = True,
+        **kwargs,
     ) -> "MaterialsDoc":
         """
         Converts a group of tasks into a deprecated material
@@ -297,6 +307,13 @@ class MaterialsDoc(CoreMaterialsDoc):
         Args:
             task_group: List of task document
             commercial_license: Whether the data should be licensed with BY-C (otherwise BY-NC).
+            **kwargs: Additional fields passed through to ``MaterialsDoc.from_structure``.
+                Unknown keys are ignored. The following are computed by this method
+                and must not be supplied (raises TypeError): task_group, meta_structure,
+                structure, material_id, last_updated, created_at, task_ids, calc_types,
+                run_types, task_types, deprecated, deprecated_tasks, origins,
+                builder_meta. Use ``commercial_license`` to control the license in
+                ``builder_meta``.
         """
         if len(task_group) == 0:
             raise Exception("Must have more than one task in the group.")
@@ -354,4 +371,5 @@ class MaterialsDoc(CoreMaterialsDoc):
             deprecated_tasks=deprecated_tasks,
             builder_meta=builder_meta,
             origins=origins,
+            **kwargs,
         )
