@@ -6,7 +6,7 @@ from emmet.core.synthesis.reaction import ReactionFormula
 from emmet.core.types.enums import ValueEnum
 
 
-class SynthesisTypeEnum(str, ValueEnum):
+class SynthesisTypeEnum(str, ValueEnum):  # type: ignore[misc]  # str comparisons win at runtime
     solid_state = "solid-state"
     sol_gel = "sol-gel"
 

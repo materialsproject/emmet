@@ -221,7 +221,7 @@ class DeprecationMessage(DocEnum):
     UNKNOWN = "U001", "Cannot validate due to unknown calc type"
 
 
-class BatteryType(str, ValueEnum):
+class BatteryType(str, ValueEnum):  # type: ignore[misc]  # str comparisons win at runtime
     """
     Enum for battery type
     """
