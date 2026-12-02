@@ -145,6 +145,20 @@ class IgnoreCaseEnum(ValueEnum):
             if member.value.upper() == value.upper():
                 return member
 
+    def _comparison_key(self, other: object) -> str | None:
+        """Normalize strings through case-insensitive member lookup.
+
+        Members compare equal to their value regardless of case
+        (e.g. ``RunType.r2SCAN == "R2SCAN"``). Strings that are not
+        members fall back to a plain string comparison.
+        """
+        if isinstance(other, str):
+            try:
+                return str(self.__class__(other))
+            except ValueError:
+                return other
+        return super()._comparison_key(other)
+
 
 class VaspObject(ValueEnum):
     """Types of VASP data objects."""

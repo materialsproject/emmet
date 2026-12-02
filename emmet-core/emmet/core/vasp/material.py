@@ -242,8 +242,10 @@ class MaterialsDoc(CoreMaterialsDoc):
             }
 
         entries: dict[RunType | str, dict[str, Any]] = {}
-        valid_docs.sort(key=lambda x: x.run_type)
-        for run_type, group in groupby(valid_docs, key=lambda x: x.run_type):
+        valid_docs.sort(key=lambda x: cast(RunType, x.run_type))
+        for run_type, group in groupby(
+            valid_docs, key=lambda x: cast(RunType, x.run_type)
+        ):
             relevant_calcs = list(group)
             if not relevant_calcs:
                 continue
@@ -347,8 +349,8 @@ class MaterialsDoc(CoreMaterialsDoc):
 
         # Choose any random structure for metadata
         structure = SpacegroupAnalyzer(
-            task_group[0].output.structure,
-            symprec=0.1,  # type: ignore[union-attr]
+            task_group[0].output.structure,  # type: ignore[union-attr]
+            symprec=0.1,
         ).get_conventional_standard_structure()
 
         origins = [
