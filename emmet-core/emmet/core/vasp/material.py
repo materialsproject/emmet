@@ -23,6 +23,19 @@ from emmet.core.vasp.calc_types import CalcType, RunType, TaskType
 
 SETTINGS = EmmetSettings()
 
+R2SCAN_PBE_64 = "R2SCAN_PBE_64"
+R2SCAN_PBE_64_MIN_VASP = (6, 4)
+
+
+def _vasp_major_minor(vasp_version: str | None) -> tuple[int, ...]:
+    """(major, minor) from a VASP version string; (0,) if missing or unparseable."""
+    if not vasp_version:
+        return (0,)
+    try:
+        return tuple(int(i) for i in vasp_version.split(".")[:2])
+    except ValueError:
+        return (0,)
+
 
 class BlessedCalcs(BaseModel, populate_by_name=True):
     GGA: ComputedStructureEntryType | None = Field(None)
@@ -197,7 +210,7 @@ class MaterialsDoc(CoreMaterialsDoc):
         ]
 
         # Entries
-        def _entry(task_doc: ValidationTaskDoc) -> dict[str, Any]:
+        def _entry(task_doc: ValidationTaskDoc, entry_type: RunType | str):
             assert task_doc.input is not None
             assert task_doc.output is not None
             assert task_doc.output.structure is not None
@@ -214,7 +227,7 @@ class MaterialsDoc(CoreMaterialsDoc):
                     "task_id": task_doc.task_id,
                 },
                 "energy": task_doc.output.energy,
-                "entry_id": f"{material_id}-{run_type}",
+                "entry_id": f"{material_id}-{entry_type}",
                 "parameters": {
                     "hubbards": task_doc.input.hubbards,
                     "is_hubbard": task_doc.input.is_hubbard,
@@ -228,37 +241,31 @@ class MaterialsDoc(CoreMaterialsDoc):
                 "structure": task_doc.output.structure,
             }
 
-        entries = {}
+        entries: dict[RunType | str, dict[str, Any]] = {}
         valid_docs.sort(key=lambda x: x.run_type)
         for run_type, group in groupby(valid_docs, key=lambda x: x.run_type):
             relevant_calcs = list(group)
+            if not relevant_calcs:
+                continue
 
-            if relevant_calcs:
-                if run_type == RunType.r2SCAN:
-                    PBE_64 = (6, 4)
-                    for calc in relevant_calcs:
-                        calc.vasp_version = (  # type: ignore[invalid-assignment]
-                            # only need (major, minor) for checking vasp epoch
-                            tuple(int(i) for i in calc.vasp_version.split(".")[:2])
-                            if calc.vasp_version
-                            else (0,)  # arbitrary default, anything < PBE_64 for cmp
+            if run_type == RunType.r2SCAN:
+                # split by VASP epoch without modifying the input tasks
+                pbe_64, legacy = [], []
+                for calc in relevant_calcs:
+                    if _vasp_major_minor(calc.vasp_version) >= R2SCAN_PBE_64_MIN_VASP:
+                        pbe_64.append(calc)
+                    else:
+                        legacy.append(calc)
+
+                for key, calcs in ((RunType.r2SCAN, legacy), (R2SCAN_PBE_64, pbe_64)):
+                    if calcs:
+                        entries[key] = _entry(
+                            min(calcs, key=partial(_eval, entry_eval=True)), key
                         )
-
-                    relevant_calcs.sort(key=lambda x: x.vasp_version < PBE_64)  # type: ignore[unsupported-operator]
-                    for _bool, group in groupby(
-                        relevant_calcs,
-                        lambda x: x.vasp_version < PBE_64,  # type: ignore[unsupported-operator]
-                    ):
-                        group = list(group)
-                        group.sort(key=partial(_eval, entry_eval=True))
-                        if _bool:
-                            entries[RunType.r2SCAN] = _entry(group[0])
-                        else:
-                            entries["R2SCAN_PBE_64"] = _entry(group[0])
-
-                else:
-                    relevant_calcs.sort(key=partial(_eval, entry_eval=True))
-                    entries[run_type] = _entry(relevant_calcs[0])
+            else:
+                entries[run_type] = _entry(
+                    min(relevant_calcs, key=partial(_eval, entry_eval=True)), run_type
+                )
 
         if not any(
             run_type in entries
@@ -266,7 +273,7 @@ class MaterialsDoc(CoreMaterialsDoc):
                 RunType.GGA,
                 RunType.GGA_U,
                 RunType.r2SCAN,
-                "R2SCAN_PBE_64",
+                R2SCAN_PBE_64,
             )
         ):
             raise ValueError(
