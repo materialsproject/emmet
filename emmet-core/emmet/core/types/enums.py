@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from enum import Enum
 from itertools import product
+from functools import total_ordering
 from typing import TYPE_CHECKING
 
 from pydantic_core import CoreSchema, core_schema
@@ -29,6 +30,7 @@ if TYPE_CHECKING:
     from pydantic import GetCoreSchemaHandler, GetJsonSchemaHandler
 
 
+@total_ordering
 class ValueEnum(Enum):
     """
     Enum that serializes to string as the value.
@@ -40,19 +42,32 @@ class ValueEnum(Enum):
     `enum_values = False` (occurs often in jobflow).
     """
 
-    def __str__(self):
+    def __str__(self) -> str:
         return str(self.value)
 
-    def __eq__(self, obj: object) -> bool:
-        """Special Equals to enable converting strings back to the enum"""
-        if isinstance(obj, str):
-            return super().__eq__(self.__class__(obj))
-        elif isinstance(obj, self.__class__):
-            return super().__eq__(obj)
-        return False
+    def _comparison_key(self, other: object) -> str | None:
+        """Return the string to compare against, or None if unsupported."""
+        if isinstance(other, self.__class__):
+            return str(other)
+        if isinstance(other, str):
+            return other
+        return None
 
-    def __hash__(self):
-        """Get a hash of the enum."""
+    def __eq__(self, other: object) -> bool:
+        """Special equals to enable comparing members to their string values."""
+        key = self._comparison_key(other)
+        if key is None:
+            return NotImplemented
+        return str(self) == key
+
+    def __lt__(self, other: object) -> bool:
+        key = self._comparison_key(other)
+        if key is None:
+            return NotImplemented
+        return str(self) < key
+
+    def __hash__(self) -> int:
+        """Hash consistently with string equality."""
         return hash(str(self))
 
     @classmethod

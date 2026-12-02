@@ -237,7 +237,10 @@ class MaterialsDoc(CoreMaterialsDoc):
                         )
 
                     relevant_calcs.sort(key=lambda x: x.vasp_version < PBE_64)  # type: ignore[unsupported-operator]
-                    for _bool, group in groupby(relevant_calcs, lambda x: x < PBE_64):  # type: ignore[unsupported-operator]
+                    for _bool, group in groupby(
+                        relevant_calcs,
+                        lambda x: x.vasp_version < PBE_64,  # type: ignore[unsupported-operator]
+                    ):
                         group = list(group)
                         group.sort(key=partial(_eval, entry_eval=True))
                         if _bool:
