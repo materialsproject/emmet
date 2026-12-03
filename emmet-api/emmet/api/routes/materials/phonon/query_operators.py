@@ -164,18 +164,17 @@ class NoNacReasonQuery(InQuery):
 
 @dataclass
 class PhononVersionQuery(InQuery):
-    """Generate a query for phonon dataset release versions."""
+    """Generate a query for release versions of Materials Project's Harmonic Phonon Database."""
 
     field_name: str = "version"
-    pre_processor: Callable[[str], list[str]] = field(default=split_csv)
 
     def query(
         self,
         version: str | None = Query(
             None,
             description=(
-                "Comma-separated list of phonon dataset versions to query on "
-                "(e.g. 'v1.1', 'v1.2')."
+                "Comma-separated list of release versions of Materials Project's Harmonic "
+                "Phonon Database to query on (e.g., 'v1.1' or 'v1.2')."
             ),
         ),
     ) -> STORE_PARAMS:
