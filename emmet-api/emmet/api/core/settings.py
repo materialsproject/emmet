@@ -55,7 +55,7 @@ class MAPISettings(BaseSettings):
             "total_magnetization_normalized_formula_units",
             "num_magnetic_sites",
             "num_unique_magnetic_sites",
-            "universal_anistropy",
+            "universal_anisotropy",
             "homogeneous_poisson",
             "e_total",
             "e_ionic",
