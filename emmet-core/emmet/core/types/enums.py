@@ -149,7 +149,7 @@ class IgnoreCaseEnum(ValueEnum):
         """Normalize strings through case-insensitive member lookup.
 
         Members compare equal to their value regardless of case
-        (e.g. ``RunType.r2SCAN == "R2SCAN"``). Strings that are not
+        (e.g. `RunType.r2SCAN == "R2SCAN"`). Strings that are not
         members fall back to a plain string comparison.
         """
         if isinstance(other, str):
@@ -238,6 +238,61 @@ class ThermoType(IgnoreCaseEnum):
     R2SCAN = "R2SCAN"
     R2SCAN_PBE_64 = "R2SCAN_PBE_64"
     UNKNOWN = "UNKNOWN"
+
+
+class EntryType(IgnoreCaseEnum):
+    """Kind of a blessed entry in a materials document.
+
+    Members are named, and valued, after the fields of
+    `emmet.core.vasp.material.BlessedCalcs` (the keys of
+    `MaterialsDoc.entries`). This is distinct from the functional stored
+    in `entry.parameters["run_type"]`: the functional is what pymatgen's
+    compatibility schemes read, while the entry type also carries
+    distinctions the functional does not, e.g. `R2SCAN_PBE_64`.
+
+    Lookup is case-insensitive and also accepts the `RunType` spelling of
+    a member (see `ENTRY_TYPE_ALIASES`), e.g. `EntryType("GGA+U")`.
+    """
+
+    GGA = "GGA"
+    GGA_U = "GGA_U"
+    PBESol = "PBESol"
+    SCAN = "SCAN"
+    R2SCAN = "R2SCAN"
+    R2SCAN_PBE_64 = "R2SCAN_PBE_64"
+    HSE = "HSE"
+
+    @classmethod
+    def _missing_(cls, value):
+        if not isinstance(value, str):
+            return None
+        if (member := super()._missing_(value)) is not None:
+            return member
+        for member in cls:
+            if (alias := ENTRY_TYPE_ALIASES.get(member.name)) and (
+                alias.upper() == value.upper()
+            ):
+                return member
+        return None
+
+    @classmethod
+    def from_run_type(cls, run_type: Any) -> EntryType | None:
+        """Entry type for a functional (`RunType` or its string), if any."""
+        if run_type is None:
+            return None
+        try:
+            return cls(str(run_type))
+        except (ValueError, TypeError):
+            return None
+
+
+ENTRY_TYPE_ALIASES: dict[str, str] = {
+    "GGA_U": "GGA+U",
+    "PBESol": "PBEsol",
+    "R2SCAN": "r2SCAN",
+    "HSE": "HSE06",
+}
+"""`RunType` spelling of `EntryType` members whose name differs from it."""
 
 
 class XasEdge(ValueEnum):

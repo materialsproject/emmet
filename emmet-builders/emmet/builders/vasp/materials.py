@@ -36,12 +36,12 @@ def build_material_docs(
         settings: Builder configuration settings, defaults defined in EmmetBuildSettings.
             Relevant settings: VASP_STRUCTURE_QUALITY_SCORES, VASP_USE_STATICS,
             VASP_ALLOWED_VASP_TYPES, LTOL, STOL, ANGLE_TOL, and SYMPREC.
-        **kwargs: Forwarded to ``MaterialsDoc.from_tasks`` (and to
-            ``MaterialsDoc.construct_deprecated_material`` on failure), overriding
-            the corresponding ``settings`` values (structure_quality_scores,
-            use_statics). Also accepts ``filter_map`` options: ``log_extra``,
-            ``_safe``, ``_default``. Unknown keys are silently ignored (e.g. a typo
-            like ``commercial_licence``). See ``MaterialsDoc.from_tasks`` for the
+        **kwargs: Forwarded to `MaterialsDoc.from_tasks` (and to
+            `MaterialsDoc.construct_deprecated_material` on failure), overriding
+            the corresponding `settings` values (structure_quality_scores,
+            use_statics). Also accepts `filter_map` options: `log_extra`,
+            `_safe`, `_default`. Unknown keys are silently ignored (e.g. a typo
+            like `commercial_licence`). See `MaterialsDoc.from_tasks` for the
             reserved keys that raise TypeError.
 
     Returns:

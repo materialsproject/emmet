@@ -111,6 +111,8 @@ class TypedCEDataDict(TypedDict):
         dict[Annotated[str, BeforeValidator(str)], float] | None
     ]
     license: NotRequired[str | None]
+    # `EntryType` value of the entry; see `emmet.core.entry_quality.entry_type_of`.
+    # The functional is in `parameters["run_type"]`.
     run_type: NotRequired[str | None]
 
 

@@ -14,6 +14,7 @@ from emmet.core.material import PropertyOrigin
 from emmet.core.mpid import AlphaID
 from emmet.core.settings import EmmetSettings
 from emmet.core.tasks import ValidationTaskDoc
+from emmet.core.types.enums import ENTRY_TYPE_ALIASES, EntryType
 from emmet.core.types.pymatgen_types.computed_entries_adapter import (
     ComputedStructureEntryType,
 )
@@ -45,6 +46,21 @@ class BlessedCalcs(BaseModel, populate_by_name=True):
     R2SCAN: ComputedStructureEntryType | None = Field(None, alias="r2SCAN")
     R2SCAN_PBE_64: ComputedStructureEntryType | None = Field(None)
     HSE: ComputedStructureEntryType | None = Field(None, alias="HSE06")
+
+
+def _check_blessed_calcs_matches_entry_type() -> None:
+    # BlessedCalcs fields must match EntryType members and ENTRY_TYPE_ALIASES
+    fields = {name: field.alias for name, field in BlessedCalcs.model_fields.items()}
+    expected = {
+        member.name: ENTRY_TYPE_ALIASES.get(member.name) for member in EntryType
+    }
+    if fields != expected:
+        raise RuntimeError(
+            f"BlessedCalcs fields {fields} are out of sync with EntryType {expected}"
+        )
+
+
+_check_blessed_calcs_matches_entry_type()
 
 
 class MaterialsDoc(CoreMaterialsDoc):
@@ -86,13 +102,13 @@ class MaterialsDoc(CoreMaterialsDoc):
             structure_quality_scores: quality scores for various calculation types
             use_statics: Use statics to define a material
             commercial_license: Whether the data should be licensed with BY-C (otherwise BY-NC).
-            **kwargs: Additional fields passed through to ``MaterialsDoc.from_structure``.
+            **kwargs: Additional fields passed through to `MaterialsDoc.from_structure`.
                 Unknown keys are ignored. The following are computed by this method
                 and must not be supplied (raises TypeError): task_group, meta_structure,
                 structure, material_id, last_updated, created_at, task_ids, calc_types,
                 run_types, task_types, initial_structures, deprecated, deprecated_tasks,
-                origins, entries, builder_meta. Use ``commercial_license`` to control
-                the license in ``builder_meta``.
+                origins, entries, builder_meta. Use `commercial_license` to control
+                the license in `builder_meta`.
         """
         if len(task_group) == 0:
             raise Exception("Must have more than one task in the group.")
@@ -214,6 +230,9 @@ class MaterialsDoc(CoreMaterialsDoc):
             assert task_doc.input is not None
             assert task_doc.output is not None
             assert task_doc.output.structure is not None
+            # kind of entry (BlessedCalcs slot), distinct from the functional in
+            # `parameters["run_type"]`; read back with `emmet.core.entry_quality`
+            blessed = EntryType.from_run_type(entry_type)
             return {
                 "@class": "ComputedStructureEntry",
                 "@module": "pymatgen.entries.computed_entries",
@@ -225,6 +244,7 @@ class MaterialsDoc(CoreMaterialsDoc):
                     "oxide_type": oxide_type(task_doc.output.structure),
                     "material_id": material_id,
                     "task_id": task_doc.task_id,
+                    **({"run_type": str(blessed)} if blessed else {}),
                 },
                 "energy": task_doc.output.energy,
                 "entry_id": f"{material_id}-{entry_type}",
@@ -316,13 +336,13 @@ class MaterialsDoc(CoreMaterialsDoc):
         Args:
             task_group: List of task document
             commercial_license: Whether the data should be licensed with BY-C (otherwise BY-NC).
-            **kwargs: Additional fields passed through to ``MaterialsDoc.from_structure``.
+            **kwargs: Additional fields passed through to `MaterialsDoc.from_structure`.
                 Unknown keys are ignored. The following are computed by this method
                 and must not be supplied (raises TypeError): task_group, meta_structure,
                 structure, material_id, last_updated, created_at, task_ids, calc_types,
                 run_types, task_types, deprecated, deprecated_tasks, origins,
-                builder_meta. Use ``commercial_license`` to control the license in
-                ``builder_meta``.
+                builder_meta. Use `commercial_license` to control the license in
+                `builder_meta`.
         """
         if len(task_group) == 0:
             raise Exception("Must have more than one task in the group.")

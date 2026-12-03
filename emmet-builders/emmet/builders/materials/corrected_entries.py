@@ -8,7 +8,8 @@ from emmet.core.io.pymatgen import Compatibility
 
 from emmet.builders.utils import HiddenPrints
 from emmet.core.corrected_entries import CorrectedEntriesDoc
-from emmet.core.types.enums import ThermoType
+from emmet.core.entry_quality import entry_type_of
+from emmet.core.types.enums import EntryType, ThermoType
 from emmet.core.types.pymatgen_types.computed_entries_adapter import (
     ComputedStructureEntryType,
 )
@@ -50,19 +51,9 @@ def build_corrected_entries_doc(
             entries have the same functional, no corrections will be applied and
             entries will simply be passed through to CorrectedEntriesDoc constructor.
     """
-    # assumes some form of run_type/thermo_type has been copied into each
-    # entries `data` struct (`entry.data`)
-    #
-    # entry run types can be `emmet.core.vasp.materials.BlessedCalcs` keys or
-    # `emmet.core.vasp.calc_types.enums.RunType`, both are case-insensitive
-    # and narrow to the same where it matters:
-    #    (GGA_U, GGA+U) ->  GGA+U
-    #    (r2SCAN , R2SCAN) -> r2SCAN
-    #
-    # exceptions are HSE and R2SCAN_PBE_64 in the keys of BlessedCalcs,
-    # R2SCAN_PBE_64 is the only case with special handling here
-
-    all_entry_types = {e.data["run_type"] for e in input.entries}
+    # entry types are determined from `entry.data["run_type"]`, the entry id,
+    # or the functional; see `emmet.core.entry_quality.entry_type_of`
+    all_entry_types = {entry_type_of(e) for e in input.entries}
 
     elements = sorted(
         set([el.symbol for e in input.entries for el in e.composition.elements])
@@ -71,8 +62,8 @@ def build_corrected_entries_doc(
 
     corrected_entries = {}
 
-    R2SCAN = ThermoType.R2SCAN
-    PBE_64 = ThermoType.R2SCAN_PBE_64
+    R2SCAN = EntryType.R2SCAN
+    PBE_64 = EntryType.R2SCAN_PBE_64
 
     for compatibility in compatibilities:
         if compatibility is not None:
@@ -83,25 +74,25 @@ def build_corrected_entries_doc(
                         # mixing corrections aren't proven for PBE_64 entries,
                         # they get their own bin
                         if PBE_64 in all_entry_types:
-                            corrected_entries[str(PBE_64)] = list(
+                            corrected_entries[str(ThermoType.R2SCAN_PBE_64)] = list(
                                 filter(
-                                    lambda x: x.data["run_type"] == PBE_64,
+                                    lambda x: entry_type_of(x) == PBE_64,
                                     input.entries,
                                 )
                             )
 
                             input.entries = list(
                                 filterfalse(
-                                    lambda x: x.data["run_type"] == PBE_64,
+                                    lambda x: entry_type_of(x) == PBE_64,
                                     input.entries,
                                 )
                             )
 
                         thermo_type = ThermoType.GGA_GGA_U_R2SCAN
                         if R2SCAN in all_entry_types:
-                            corrected_entries[str(R2SCAN)] = list(
+                            corrected_entries[str(ThermoType.R2SCAN)] = list(
                                 filter(
-                                    lambda x: x.data["run_type"] == R2SCAN,
+                                    lambda x: entry_type_of(x) == R2SCAN,
                                     input.entries,
                                 )
                             )
@@ -133,8 +124,12 @@ def build_corrected_entries_doc(
                 raise ValueError(
                     f"More than one functional type has been provided without a mixing scheme for chemsys: {chemsys}"
                 )
+            elif None in all_entry_types:
+                raise ValueError(
+                    f"Could not determine the entry type of the entries for chemsys: {chemsys}"
+                )
             else:
-                thermo_type = all_entry_types.pop()
+                thermo_type = str(next(iter(all_entry_types)))
 
             corrected_entries[thermo_type] = copy.deepcopy(input.entries)
 

@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from emmet.core.io.pymatgen import PhaseDiagram, ComputedEntry, ComputedStructureEntry
 
 from emmet.core.base import EmmetMeta
+from emmet.core.entry_quality import entry_quality
 from emmet.core.material import PropertyOrigin
 from emmet.core.material_property import PropertyDoc
 from emmet.core.types.enums import ThermoType
@@ -23,7 +24,7 @@ from emmet.core.types.typing import (
     IdentifierType,
     validate_compound_identifier,
 )
-from emmet.core.utils import type_override, utcnow
+from emmet.core.utils import utcnow
 from emmet.core.vasp.calc_types.enums import RunType
 
 if TYPE_CHECKING:
@@ -191,8 +192,6 @@ class ThermoDoc(PropertyDoc):
         for e in entries:
             entries_by_mpid[e.data["material_id"]].append(e)
 
-        entry_quality_scores = {"GGA": 1, "GGA+U": 2, "SCAN": 3, "r2SCAN": 4}
-
         def _energy_eval(entry: ComputedStructureEntry | ComputedEntry):
             """
             Helper function to order entries for thermo energy data selection
@@ -201,7 +200,7 @@ class ThermoDoc(PropertyDoc):
             - Energy
             """
             return (
-                -1 * entry_quality_scores.get(entry.parameters.get("run_type"), 0),
+                -1 * entry_quality(entry),
                 -1 * int(entry.data.get("aspherical", False)),
                 entry.energy,
             )
@@ -241,10 +240,10 @@ class ThermoDoc(PropertyDoc):
 
             # Store different info if stable vs decomposes
             if d["is_stable"]:
-                d[
-                    "equilibrium_reaction_energy_per_atom"
-                ] = pd.get_equilibrium_reaction_energy(
-                    blessed_entry  # type: ignore[arg-type]
+                d["equilibrium_reaction_energy_per_atom"] = (
+                    pd.get_equilibrium_reaction_energy(
+                        blessed_entry  # type: ignore[arg-type]
+                    )
                 )
             else:
                 d["decomposes_to"] = [
@@ -338,7 +337,6 @@ class ThermoDoc(PropertyDoc):
         return new_pd
 
 
-@type_override({"thermo_type": ThermoType})
 class PhaseDiagramDoc(BaseModel):
     """
     A phase diagram document
