@@ -48,7 +48,10 @@ class SortQuery(QueryOperator):
                     sort_field = sort_field[1:]
 
                 if self.fields and sort_field not in self.fields:
-                    continue
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Cannot sort on '{sort_field}'. Sortable fields: {', '.join(self.fields)}",
+                    )
 
                 sort.update(query_entry)
 
