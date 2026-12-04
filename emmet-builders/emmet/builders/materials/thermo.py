@@ -14,7 +14,6 @@ from emmet.core.types.enums import ThermoType
 from emmet.core.types.pymatgen_types.computed_entries_adapter import (
     ComputedStructureEntryType,
 )
-from emmet.core.vasp.calc_types.enums import RunType
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +29,7 @@ class ThermoBuilderInput(BaseModel):
         description="Dash-delimited string of elements in the material.",
     )
 
-    entries: dict[RunType | ThermoType, list[ComputedStructureEntryType]] = Field(
+    entries: dict[ThermoType, list[ComputedStructureEntryType]] = Field(
         ...,
         description="""
         List of all computed entries for 'chemsys' that are valid for the specified thermo type.
@@ -43,8 +42,8 @@ class ThermoBuilderOutput(BaseModel):
     """Output of build_thermo_docs_and_phase_diagram_docs function"""
 
     chemsys: str
-    thermo_docs: dict[RunType | ThermoType, list[ThermoDoc] | None]
-    phase_diagram_docs: dict[RunType | ThermoType, PhaseDiagramDoc | None]
+    thermo_docs: dict[ThermoType, list[ThermoDoc] | None]
+    phase_diagram_docs: dict[ThermoType, PhaseDiagramDoc | None]
 
     model_config = ConfigDict(revalidate_instances="never")
 
@@ -82,7 +81,7 @@ def build_thermo_docs_and_phase_diagram_docs(
 
 def _produce_pair(
     computed_structure_entries: list[ComputedStructureEntry],
-    thermo_type: RunType | ThermoType,
+    thermo_type: ThermoType,
 ) -> ThermoPDPair:
     phase_diagram_doc = None
     try:
