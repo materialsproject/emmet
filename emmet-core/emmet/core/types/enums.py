@@ -244,14 +244,12 @@ class EntryType(IgnoreCaseEnum):
     """Kind of a blessed entry in a materials document.
 
     Members are named, and valued, after the fields of
-    `emmet.core.vasp.material.BlessedCalcs` (the keys of
-    `MaterialsDoc.entries`). This is distinct from the functional stored
-    in `entry.parameters["run_type"]`: the functional is what pymatgen's
-    compatibility schemes read, while the entry type also carries
-    distinctions the functional does not, e.g. `R2SCAN_PBE_64`.
+    `emmet.core.vasp.material.BlessedCalcs`. Distinct from the functional in
+    `entry.parameters["run_type"]`, e.g. `R2SCAN` and `R2SCAN_PBE_64` share a
+    functional.
 
-    Lookup is case-insensitive and also accepts the `RunType` spelling of
-    a member (see `ENTRY_TYPE_ALIASES`), e.g. `EntryType("GGA+U")`.
+    Lookup is case-insensitive and also accepts the `RunType` spelling of a
+    member (see `ENTRY_TYPE_ALIASES`), e.g. `EntryType("GGA+U")`.
     """
 
     GGA = "GGA"

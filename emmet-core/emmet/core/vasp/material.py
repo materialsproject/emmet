@@ -230,8 +230,7 @@ class MaterialsDoc(CoreMaterialsDoc):
             assert task_doc.input is not None
             assert task_doc.output is not None
             assert task_doc.output.structure is not None
-            # kind of entry (BlessedCalcs slot), distinct from the functional in
-            # `parameters["run_type"]`; read back with `emmet.core.entry_quality`
+            # `EntryType` of the entry; the functional is in `parameters["run_type"]`
             blessed = EntryType.from_run_type(entry_type)
             return {
                 "@class": "ComputedStructureEntry",
