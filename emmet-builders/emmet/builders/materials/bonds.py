@@ -29,7 +29,7 @@ def build_bonding_docs(
     """
 
     def _build(
-        deprecated: bool, material_id: str, structure, _log_extra=None, **kwargs
+        deprecated: bool, material_id: str, structure, **kwargs
     ) -> BondingDoc | None:
         return BondingDoc.from_structure(
             deprecated=deprecated,
@@ -37,7 +37,7 @@ def build_bonding_docs(
             structure=try_call(
                 lambda s: SpacegroupAnalyzer(s).get_conventional_standard_structure(),
                 structure,
-                _log_extra=_log_extra,
+                _log_extra={"material_id": str(material_id)},
             ),
             **kwargs,
         )

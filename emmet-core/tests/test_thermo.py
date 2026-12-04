@@ -1,9 +1,10 @@
 import pytest
 from monty.serialization import loadfn
 from pydantic import TypeAdapter
+from pymatgen.entries.computed_entries import ComputedStructureEntry
 
 from emmet.core import ARROW_COMPATIBLE
-from emmet.core.thermo import ThermoDoc
+from emmet.core.thermo import ThermoDoc, ThermoType
 
 if ARROW_COMPATIBLE:
     import pyarrow as pa
@@ -153,6 +154,79 @@ def test_from_entries(entries):
     unstable_doc = next(d for d in docs if d.material_id == "mp-5")
     assert unstable_doc.is_stable is False
     assert all([d.is_stable for d in docs if d != unstable_doc])
+
+
+@pytest.mark.parametrize(
+    "label, functional", [("GGA", "GGA"), ("GGA_U", "GGA+U"), ("gga+u", "GGA+U")]
+)
+@pytest.mark.parametrize("r2scan_label", ["R2SCAN", "r2SCAN"])
+def test_from_entries_prefers_r2scan(
+    entries, Fe2O3a_structure, label, functional, r2scan_label
+):
+    # `data["run_type"]` is the kind of entry (BlessedCalcs field name),
+    # `parameters["run_type"]` is the functional
+    mp2 = next(e for e in entries if e.data["material_id"] == "mp-2")
+    duplicates = [
+        ComputedStructureEntry(
+            Fe2O3a_structure,
+            mp2.energy,
+            parameters={"run_type": "r2SCAN"},
+            data={"material_id": "mp-2", "run_type": r2scan_label, "task_id": "mp-21"},
+            entry_id="mp-2-r2SCAN",
+        ),
+        ComputedStructureEntry(  # lower in total energy, though not per atom
+            Fe2O3a_structure * (1, 1, 2),
+            2 * mp2.energy + 0.8,
+            parameters={"run_type": functional},
+            data={"material_id": "mp-2", "run_type": label, "task_id": "mp-22"},
+            entry_id=f"mp-2-{functional}",
+        ),
+    ]
+
+    docs = ThermoDoc.from_entries(
+        [e for e in entries if e is not mp2] + duplicates,
+        thermo_type=ThermoType.GGA_GGA_U_R2SCAN,
+        deprecated=False,
+    )
+
+    doc = next(d for d in docs if d.material_id == "mp-2")
+    assert doc.energy_type == "r2SCAN"
+    assert doc.origins[0].task_id == "mp-21"
+
+
+def test_from_entries_prefers_pbe_64(entries, Fe2O3a_structure):
+    # both r2SCAN entries have the same functional, only the entry type tells
+    # them apart
+    mp2 = next(e for e in entries if e.data["material_id"] == "mp-2")
+    duplicates = [
+        ComputedStructureEntry(
+            Fe2O3a_structure * (1, 1, 2),  # lower in total energy
+            2 * mp2.energy - 0.8,
+            parameters={"run_type": "r2SCAN"},
+            data={"material_id": "mp-2", "run_type": "R2SCAN", "task_id": "mp-21"},
+            entry_id="mp-2-r2SCAN",
+        ),
+        ComputedStructureEntry(
+            Fe2O3a_structure,
+            mp2.energy,
+            parameters={"run_type": "r2SCAN"},
+            data={
+                "material_id": "mp-2",
+                "run_type": "R2SCAN_PBE_64",
+                "task_id": "mp-22",
+            },
+            entry_id="mp-2-R2SCAN_PBE_64",
+        ),
+    ]
+
+    docs = ThermoDoc.from_entries(
+        [e for e in entries if e is not mp2] + duplicates,
+        thermo_type=ThermoType.GGA_GGA_U_R2SCAN,
+        deprecated=False,
+    )
+
+    doc = next(d for d in docs if d.material_id == "mp-2")
+    assert doc.origins[0].task_id == "mp-22"
 
 
 @pytest.mark.skipif(

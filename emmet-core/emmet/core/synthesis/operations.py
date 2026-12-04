@@ -25,7 +25,7 @@ class Conditions(BaseModel):
     )
 
 
-class OperationTypeEnum(str, ValueEnum):
+class OperationTypeEnum(str, ValueEnum):  # type: ignore[misc]  # str comparisons win at runtime
     starting = "StartingSynthesis"
     mixing = "MixingOperation"
     shaping = "ShapingOperation"

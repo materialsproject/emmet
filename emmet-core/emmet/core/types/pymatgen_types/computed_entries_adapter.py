@@ -70,36 +70,6 @@ class EntryID(BaseModel):
         return hash(str(self))
 
 
-# TypedEnergyAdjustmentDict = TypedDict(
-#     "TypedEnergyAdjustmentDict",
-#     {
-#         "@module": str,
-#         "@class": str,
-#         "@version": str,
-#         "value": float,
-#         "uncertainty": float,
-#         "name": str,
-#         "cls": MaterialsProject2020Compatibility | MaterialsProjectDFTMixingScheme,
-#         "description": str,
-#     },
-# )
-
-# TypedCompositionEnergyAdjustmentDict = TypedDict(
-#     "TypedCompositionEnergyAdjustmentDict",
-#     {
-#         "@module": str,
-#         "@class": str,
-#         "@version": str,
-#         "adj_per_atom": float,
-#         "n_atoms": int,
-#         "uncertainty_per_atom": float,
-#         "name": str,
-#         "cls": MaterialsProject2020Compatibility | MaterialsProjectDFTMixingScheme,
-#         "description": str,
-#     },
-# )
-
-
 def format_entry_id(value: Any, *, legacy: bool) -> Any:
     """Render the identifier of an entry id in either the legacy or AlphaID form.
 
@@ -130,6 +100,58 @@ EntryIDType = Annotated[EntryID, IdDisplayFormat(format_entry_id)]
 """An `EntryID`, which documents hold as `{identifier, suffix, separator}`."""
 
 
+class TypedCEDataDict(TypedDict):
+    oxide_type: NotRequired[str | None]
+    aspherical: NotRequired[bool | None]
+    last_updated: NotRequired[str | None]
+    task_id: NotRequired[TaskIdentifierType | None]
+    material_id: NotRequired[MaterialIdentifierType | None]
+    # Element keys become str, so pymatgen's Entry.as_dict can dump them
+    oxidation_states: NotRequired[
+        dict[Annotated[str, BeforeValidator(str)], float] | None
+    ]
+    license: NotRequired[str | None]
+    # `EntryType` value of the entry; see `emmet.core.entry_quality.entry_type_of`.
+    # The functional is in `parameters["run_type"]`.
+    run_type: NotRequired[str | None]
+
+
+class TypedCEParameterDict(TypedDict):
+    potcar_spec: NotRequired[list[PotcarSpec] | None]
+    run_type: NotRequired[str | None]
+    is_hubbard: NotRequired[bool | None]
+    hubbards: NotRequired[dict[str, float] | None]  # type: ignore[type-arg]
+
+
+# TypedEnergyAdjustmentDict = TypedDict(
+#     "TypedEnergyAdjustmentDict",
+#     {
+#         "@module": str,
+#         "@class": str,
+#         "@version": str,
+#         "value": float,
+#         "uncertainty": float,
+#         "name": str,
+#         "cls": MaterialsProject2020Compatibility | MaterialsProjectDFTMixingScheme,
+#         "description": str,
+#     },
+# )
+
+# TypedCompositionEnergyAdjustmentDict = TypedDict(
+#     "TypedCompositionEnergyAdjustmentDict",
+#     {
+#         "@module": str,
+#         "@class": str,
+#         "@version": str,
+#         "adj_per_atom": float,
+#         "n_atoms": int,
+#         "uncertainty_per_atom": float,
+#         "name": str,
+#         "cls": MaterialsProject2020Compatibility | MaterialsProjectDFTMixingScheme,
+#         "description": str,
+#     },
+# )
+
 # TypedTemperatureEnergyAdjustmentDict = TypedDict(
 #     "TypedTemperatureEnergyAdjustmentDict",
 #     {
@@ -145,27 +167,6 @@ EntryIDType = Annotated[EntryID, IdDisplayFormat(format_entry_id)]
 #         "description": str,
 #     },
 # )
-
-
-class TypedCEDataDict(TypedDict):
-    oxide_type: NotRequired[str | None]
-    aspherical: NotRequired[bool | None]
-    last_updated: NotRequired[str | None]
-    task_id: NotRequired[TaskIdentifierType | None]
-    material_id: NotRequired[MaterialIdentifierType | None]
-    # Element keys become str, so pymatgen's Entry.as_dict can dump them
-    oxidation_states: NotRequired[
-        dict[Annotated[str, BeforeValidator(str)], float] | None
-    ]
-    license: NotRequired[str | None]
-    run_type: NotRequired[str | None]
-
-
-class TypedCEParameterDict(TypedDict):
-    potcar_spec: NotRequired[list[PotcarSpec] | None]
-    run_type: NotRequired[str | None]
-    is_hubbard: NotRequired[bool | None]
-    hubbards: NotRequired[dict[str, float] | None]  # type: ignore[type-arg]
 
 
 # Used for running deserialization not dependent on

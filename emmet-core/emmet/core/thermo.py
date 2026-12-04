@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from emmet.core.io.pymatgen import PhaseDiagram, ComputedEntry, ComputedStructureEntry
 
 from emmet.core.base import EmmetMeta
+from emmet.core.entry_quality import entry_quality
 from emmet.core.material import PropertyOrigin
 from emmet.core.material_property import PropertyDoc
 from emmet.core.types.enums import ThermoType
@@ -23,7 +24,7 @@ from emmet.core.types.typing import (
     IdentifierType,
     validate_compound_identifier,
 )
-from emmet.core.utils import type_override, utcnow
+from emmet.core.utils import utcnow
 from emmet.core.vasp.calc_types.enums import RunType
 
 if TYPE_CHECKING:
@@ -84,7 +85,7 @@ class ThermoDoc(PropertyDoc):
 
     property_name: str = "thermo"
 
-    thermo_type: ThermoType | RunType = Field(
+    thermo_type: ThermoType = Field(
         ...,
         description="Functional types of calculations involved in the energy mixing scheme.",
     )
@@ -163,7 +164,7 @@ class ThermoDoc(PropertyDoc):
     def from_entries(
         cls,
         entries: Sequence[ComputedEntry | ComputedStructureEntry],
-        thermo_type: ThermoType | RunType,
+        thermo_type: ThermoType,
         phase_diagram: PhaseDiagram | None = None,
         use_max_chemsys: bool = False,
         **kwargs,
@@ -172,7 +173,7 @@ class ThermoDoc(PropertyDoc):
 
         Args:
             entries (list[ComputedEntry| ComputedStructureEntry]): list of Entry objects
-            thermo_type (ThermoType | RunType): Thermo type
+            thermo_type (ThermoType): Thermo type
             phase_diagram (PhaseDiagram | None, optional): Already built phase diagram. Defaults to None.
             use_max_chemsys (bool, optional): Whether to only produce thermo docs for materials
                 that match the largest chemsys represented in the list. Defaults to False.
@@ -191,8 +192,6 @@ class ThermoDoc(PropertyDoc):
         for e in entries:
             entries_by_mpid[e.data["material_id"]].append(e)
 
-        entry_quality_scores = {"GGA": 1, "GGA+U": 2, "SCAN": 3, "r2SCAN": 4}
-
         def _energy_eval(entry: ComputedStructureEntry | ComputedEntry):
             """
             Helper function to order entries for thermo energy data selection
@@ -200,9 +199,8 @@ class ThermoDoc(PropertyDoc):
             - LASPH
             - Energy
             """
-
             return (
-                -1 * entry_quality_scores.get(entry.data["run_type"], 0),
+                -1 * entry_quality(entry),
                 -1 * int(entry.data.get("aspherical", False)),
                 entry.energy,
             )
@@ -242,10 +240,10 @@ class ThermoDoc(PropertyDoc):
 
             # Store different info if stable vs decomposes
             if d["is_stable"]:
-                d[
-                    "equilibrium_reaction_energy_per_atom"
-                ] = pd.get_equilibrium_reaction_energy(
-                    blessed_entry  # type: ignore[arg-type]
+                d["equilibrium_reaction_energy_per_atom"] = (
+                    pd.get_equilibrium_reaction_energy(
+                        blessed_entry  # type: ignore[arg-type]
+                    )
                 )
             else:
                 d["decomposes_to"] = [
@@ -297,7 +295,9 @@ class ThermoDoc(PropertyDoc):
 
             docs.append(
                 ThermoDoc.from_structure(
-                    meta_structure=blessed_entry.structure, **d, **kwargs  # type: ignore[attr-defined]
+                    meta_structure=blessed_entry.structure,
+                    **d,
+                    **kwargs,  # type: ignore[attr-defined]
                 )
             )
 
@@ -330,12 +330,13 @@ class ThermoDoc(PropertyDoc):
         pd_computed_data = pd.computed_data
         pd_computed_data["all_entries"] = entries
         new_pd = PhaseDiagram(
-            entries, elements=pd.elements, computed_data=pd_computed_data  # type: ignore[arg-type]
+            entries,
+            elements=pd.elements,
+            computed_data=pd_computed_data,  # type: ignore[arg-type]
         )
         return new_pd
 
 
-@type_override({"thermo_type": ThermoType})
 class PhaseDiagramDoc(BaseModel):
     """
     A phase diagram document
@@ -353,7 +354,7 @@ class PhaseDiagramDoc(BaseModel):
         description="Dash-delimited string of elements in the material",
     )
 
-    thermo_type: ThermoType | RunType = Field(
+    thermo_type: ThermoType = Field(
         ...,
         description="Functional types of calculations involved in the energy mixing scheme.",
     )

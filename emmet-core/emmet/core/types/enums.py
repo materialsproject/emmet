@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from enum import Enum
 from itertools import product
+from functools import total_ordering
 from typing import TYPE_CHECKING
 
 from pydantic_core import CoreSchema, core_schema
@@ -29,6 +30,7 @@ if TYPE_CHECKING:
     from pydantic import GetCoreSchemaHandler, GetJsonSchemaHandler
 
 
+@total_ordering
 class ValueEnum(Enum):
     """
     Enum that serializes to string as the value.
@@ -40,19 +42,32 @@ class ValueEnum(Enum):
     `enum_values = False` (occurs often in jobflow).
     """
 
-    def __str__(self):
+    def __str__(self) -> str:
         return str(self.value)
 
-    def __eq__(self, obj: object) -> bool:
-        """Special Equals to enable converting strings back to the enum"""
-        if isinstance(obj, str):
-            return super().__eq__(self.__class__(obj))
-        elif isinstance(obj, self.__class__):
-            return super().__eq__(obj)
-        return False
+    def _comparison_key(self, other: object) -> str | None:
+        """Return the string to compare against, or None if unsupported."""
+        if isinstance(other, self.__class__):
+            return str(other)
+        if isinstance(other, str):
+            return other
+        return None
 
-    def __hash__(self):
-        """Get a hash of the enum."""
+    def __eq__(self, other: object) -> bool:
+        """Special equals to enable comparing members to their string values."""
+        key = self._comparison_key(other)
+        if key is None:
+            return NotImplemented
+        return str(self) == key
+
+    def __lt__(self, other: object) -> bool:
+        key = self._comparison_key(other)
+        if key is None:
+            return NotImplemented
+        return str(self) < key
+
+    def __hash__(self) -> int:
+        """Hash consistently with string equality."""
         return hash(str(self))
 
     @classmethod
@@ -130,6 +145,20 @@ class IgnoreCaseEnum(ValueEnum):
             if member.value.upper() == value.upper():
                 return member
 
+    def _comparison_key(self, other: object) -> str | None:
+        """Normalize strings through case-insensitive member lookup.
+
+        Members compare equal to their value regardless of case
+        (e.g. `RunType.r2SCAN == "R2SCAN"`). Strings that are not
+        members fall back to a plain string comparison.
+        """
+        if isinstance(other, str):
+            try:
+                return str(self.__class__(other))
+            except ValueError:
+                return other
+        return super()._comparison_key(other)
+
 
 class VaspObject(ValueEnum):
     """Types of VASP data objects."""
@@ -192,7 +221,7 @@ class DeprecationMessage(DocEnum):
     UNKNOWN = "U001", "Cannot validate due to unknown calc type"
 
 
-class BatteryType(str, ValueEnum):
+class BatteryType(str, ValueEnum):  # type: ignore[misc]  # str comparisons win at runtime
     """
     Enum for battery type
     """
@@ -201,13 +230,69 @@ class BatteryType(str, ValueEnum):
     conversion = "conversion"
 
 
-class ThermoType(ValueEnum):
+class ThermoType(IgnoreCaseEnum):
     """Thermodynamic hull types used in the database."""
 
     GGA_GGA_U = "GGA_GGA+U"
     GGA_GGA_U_R2SCAN = "GGA_GGA+U_R2SCAN"
     R2SCAN = "R2SCAN"
+    R2SCAN_PBE_64 = "R2SCAN_PBE_64"
     UNKNOWN = "UNKNOWN"
+
+
+class EntryType(IgnoreCaseEnum):
+    """Kind of a blessed entry in a materials document.
+
+    Members are named, and valued, after the fields of
+    `emmet.core.vasp.material.BlessedCalcs` (the keys of
+    `MaterialsDoc.entries`). This is distinct from the functional stored
+    in `entry.parameters["run_type"]`: the functional is what pymatgen's
+    compatibility schemes read, while the entry type also carries
+    distinctions the functional does not, e.g. `R2SCAN_PBE_64`.
+
+    Lookup is case-insensitive and also accepts the `RunType` spelling of
+    a member (see `ENTRY_TYPE_ALIASES`), e.g. `EntryType("GGA+U")`.
+    """
+
+    GGA = "GGA"
+    GGA_U = "GGA_U"
+    PBESol = "PBESol"
+    SCAN = "SCAN"
+    R2SCAN = "R2SCAN"
+    R2SCAN_PBE_64 = "R2SCAN_PBE_64"
+    HSE = "HSE"
+
+    @classmethod
+    def _missing_(cls, value):
+        if not isinstance(value, str):
+            return None
+        if (member := super()._missing_(value)) is not None:
+            return member
+        for member in cls:
+            if (alias := ENTRY_TYPE_ALIASES.get(member.name)) and (
+                alias.upper() == value.upper()
+            ):
+                return member
+        return None
+
+    @classmethod
+    def from_run_type(cls, run_type: Any) -> EntryType | None:
+        """Entry type for a functional (`RunType` or its string), if any."""
+        if run_type is None:
+            return None
+        try:
+            return cls(str(run_type))
+        except (ValueError, TypeError):
+            return None
+
+
+ENTRY_TYPE_ALIASES: dict[str, str] = {
+    "GGA_U": "GGA+U",
+    "PBESol": "PBEsol",
+    "R2SCAN": "r2SCAN",
+    "HSE": "HSE06",
+}
+"""`RunType` spelling of `EntryType` members whose name differs from it."""
 
 
 class XasEdge(ValueEnum):
