@@ -107,7 +107,7 @@ class ProvenanceBuilderInput(BaseBuilderInput):
 
 
 def _match_against_snls(
-    inputs: tuple[list[ProvenanceBuilderInput], list[DatabaseSNL]],
+    inputs: tuple[list[ProvenanceBuilderInput], list[DatabaseSNL]], **kwargs
 ) -> list[ProvenanceDoc]:
     """
     Structure match a set of ProvenanceBuilderInputs against a group of DatabaseSNLs
@@ -151,6 +151,7 @@ def _match_against_snls(
                 authors=list(chain.from_iterable(authors)),
                 history=list(chain.from_iterable(history)),
                 references=references,
+                **kwargs,
             )
         )
 
@@ -168,6 +169,10 @@ def build_provenance_docs(
     Args:
         input_documents: List of ProvenanceBuilderInput objects to process.
         snls: List of DatabaseSNL objects for structure matching against.
+        **kwargs: Passed to `ProvenanceDoc.from_structure`, plus `filter_map`
+            options (`log_extra`, `_safe`, `_default`). Unknown keys are ignored.
+            Setting `meta_structure`, `material_id`, `deprecated`, `database_IDs`,
+            `theoretical`, `authors`, `history` or `references` raises `TypeError`.
 
     Returns:
         Iterator[ProvenanceDoc]

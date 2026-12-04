@@ -66,6 +66,7 @@ class ValidationDoc(EmmetBaseModel, extra="allow"):
         max_magmoms: dict[str, float] = SETTINGS.VASP_MAX_MAGMOM,
         potcar_stats: dict[CalcType, dict[str, str]] | None = None,
         bad_tags: list[str] | None = None,
+        **kwargs,
     ) -> Self:
         """
         Determines if a calculation is valid based on expected input parameters from a pymatgen inputset
@@ -81,6 +82,9 @@ class ValidationDoc(EmmetBaseModel, extra="allow"):
                 initial equillibriation period
             potcar_stats: Dictionary of potcar stat data. Mapping is calculation type -> potcar symbol -> hash value.
             bad_tags: List of tags for calculations to deprecate
+            **kwargs: Additional fields for the `ValidationDoc`. Unknown keys are
+                stored as extra fields. Setting `task_id`, `valid`, `reasons`,
+                `data` or `warnings` raises `TypeError`.
         """
         if not kpts_tolerance:
             kpts_tolerance = (
@@ -246,6 +250,7 @@ class ValidationDoc(EmmetBaseModel, extra="allow"):
             reasons=reasons,
             data=data,
             warnings=warnings,
+            **kwargs,
         )
 
         return cast(Self, doc)
