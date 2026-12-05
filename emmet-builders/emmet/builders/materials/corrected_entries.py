@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from emmet.core.io.pymatgen import Compatibility
 
 from emmet.builders.utils import HiddenPrints
+from emmet.core.base import EmmetMeta
 from emmet.core.corrected_entries import CorrectedEntriesDoc
 from emmet.core.entry_quality import entry_type_of
 from emmet.core.types.enums import EntryType, ThermoType
@@ -30,6 +31,8 @@ class CorrectedEntriesBuilderInput(BaseModel):
 def build_corrected_entries_doc(
     input: CorrectedEntriesBuilderInput,
     compatibilities: list[Compatibility | None] = [None],
+    *,
+    builder_meta: EmmetMeta | None = None,
 ) -> CorrectedEntriesDoc:
     """
     Process computed structure entries using corrections defined in pymatgen
@@ -45,6 +48,7 @@ def build_corrected_entries_doc(
             structure entries for a single chemical system.
         compatibilities: List of pymatgen compatibility classes to apply to
             input entries.
+        builder_meta: Output metadata. Each entry retains its source license.
 
     Returns:
         CorrectedEntriesDoc: if no Compatibility class(es) are provided, and all
@@ -133,4 +137,7 @@ def build_corrected_entries_doc(
 
             corrected_entries[thermo_type] = copy.deepcopy(input.entries)
 
-    return CorrectedEntriesDoc(chemsys=chemsys, entries=corrected_entries)  # type: ignore[call-arg]
+    metadata = {} if builder_meta is None else {"builder_meta": builder_meta}
+    return CorrectedEntriesDoc(  # type: ignore[call-arg]
+        chemsys=chemsys, entries=corrected_entries, **metadata
+    )

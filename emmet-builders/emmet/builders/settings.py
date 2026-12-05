@@ -30,7 +30,7 @@ class EmmetBuildSettings(EmmetSettings):
     )
 
     NON_COMMERCIAL_TAGS: list[str] = Field(
-        [], description="Tages for which to add BY-NC as license data in builder_meta"
+        [], description="Exact task batch IDs for non-commercial calculations."
     )
 
     VASP_ALLOWED_VASP_TYPES: list[VaspTaskType] = Field(

@@ -9,6 +9,7 @@ from emmet.core.io.pymatgen import (
 )
 
 from emmet.builders.utils import HiddenPrints
+from emmet.core.base import EmmetMeta
 from emmet.core.thermo import PhaseDiagramDoc, ThermoDoc
 from emmet.core.types.enums import ThermoType
 from emmet.core.types.pymatgen_types.computed_entries_adapter import (
@@ -53,7 +54,10 @@ ThermoPDPair = tuple[list[ThermoDoc] | None, PhaseDiagramDoc | None]
 
 def build_thermo_docs_and_phase_diagram_docs(
     thermo_input: ThermoBuilderInput,
+    *,
+    builder_meta: EmmetMeta | None = None,
 ) -> ThermoBuilderOutput:
+    """Build thermo and phase-diagram docs. Apply `builder_meta` only to thermo docs."""
     chemsys = thermo_input.chemsys
 
     thermo_docs = dict()
@@ -67,7 +71,7 @@ def build_thermo_docs_and_phase_diagram_docs(
             warnings.simplefilter("ignore")
             with HiddenPrints():
                 _thermo_docs, _phase_diagram_doc = _produce_pair(
-                    entry_list, thermo_type
+                    entry_list, thermo_type, builder_meta=builder_meta
                 )
                 thermo_docs[thermo_type] = _thermo_docs
                 phase_diagram_docs[thermo_type] = _phase_diagram_doc
@@ -82,6 +86,8 @@ def build_thermo_docs_and_phase_diagram_docs(
 def _produce_pair(
     computed_structure_entries: list[ComputedStructureEntry],
     thermo_type: ThermoType,
+    *,
+    builder_meta: EmmetMeta | None = None,
 ) -> ThermoPDPair:
     phase_diagram_doc = None
     try:
@@ -93,6 +99,7 @@ def _produce_pair(
             thermo_type,
             phase_diagram,
             use_max_chemsys=True,
+            builder_meta=builder_meta,
             deprecated=False,
         )
 

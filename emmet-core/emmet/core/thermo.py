@@ -167,6 +167,8 @@ class ThermoDoc(PropertyDoc):
         thermo_type: ThermoType,
         phase_diagram: PhaseDiagram | None = None,
         use_max_chemsys: bool = False,
+        *,
+        builder_meta: EmmetMeta | None = None,
         **kwargs,
     ):
         """Produce a list of ThermoDocs from a list of Entry objects
@@ -177,6 +179,7 @@ class ThermoDoc(PropertyDoc):
             phase_diagram (PhaseDiagram | None, optional): Already built phase diagram. Defaults to None.
             use_max_chemsys (bool, optional): Whether to only produce thermo docs for materials
                 that match the largest chemsys represented in the list. Defaults to False.
+            builder_meta: Output metadata. If omitted, each doc uses its blessed entry's license.
 
         Returns:
             list[ThermoDoc]: list of built thermo doc objects.
@@ -218,7 +221,9 @@ class ThermoDoc(PropertyDoc):
 
             (decomp, ehull) = pd.get_decomp_and_e_above_hull(blessed_entry)  # type: ignore[arg-type]
 
-            builder_meta = EmmetMeta(license=blessed_entry.data.get("license"))  # type: ignore[call-arg]
+            doc_meta = builder_meta
+            if doc_meta is None:
+                doc_meta = EmmetMeta(license=blessed_entry.data.get("license"))  # type: ignore[call-arg]
 
             d = {
                 "thermo_id": f"{material_id}-{thermo_type}",
@@ -231,7 +236,7 @@ class ThermoDoc(PropertyDoc):
                 "formation_energy_per_atom": pd.get_form_energy_per_atom(blessed_entry),  # type: ignore[arg-type]
                 "energy_above_hull": ehull,
                 "is_stable": blessed_entry in pd.stable_entries,
-                "builder_meta": builder_meta.model_dump(),
+                "builder_meta": doc_meta.model_dump(),
             }
 
             # Uncomment to make last_updated line up with materials.

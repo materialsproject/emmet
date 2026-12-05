@@ -1,6 +1,6 @@
 """Core definition of a Materials Document"""
 
-from typing import Self, cast, Any
+from typing import Self, cast, Any, Literal
 from collections.abc import Mapping
 from itertools import groupby
 from functools import partial
@@ -92,6 +92,9 @@ class MaterialsDoc(CoreMaterialsDoc):
         ] = SETTINGS.VASP_STRUCTURE_QUALITY_SCORES,
         use_statics: bool = SETTINGS.VASP_USE_STATICS,
         commercial_license: bool = True,
+        *,
+        builder_meta: EmmetMeta | None = None,
+        source_licenses: Mapping[str, Literal["BY-C", "BY-NC"]] | None = None,
         **kwargs,
     ) -> Self:
         """
@@ -101,14 +104,16 @@ class MaterialsDoc(CoreMaterialsDoc):
             task_group: List of task document
             structure_quality_scores: quality scores for various calculation types
             use_statics: Use statics to define a material
-            commercial_license: Whether the data should be licensed with BY-C (otherwise BY-NC).
+            commercial_license: Whether to use BY-C when `builder_meta` is omitted.
+            builder_meta: Metadata for the output material.
+            source_licenses: License by string task ID. Must cover every selected
+                entry. If omitted, entries use the output material's license.
             **kwargs: Additional fields passed through to `MaterialsDoc.from_structure`.
                 Unknown keys are ignored. The following are computed by this method
                 and must not be supplied (raises TypeError): task_group, meta_structure,
                 structure, material_id, last_updated, created_at, task_ids, calc_types,
                 run_types, task_types, initial_structures, deprecated, deprecated_tasks,
-                origins, entries, builder_meta. Use `commercial_license` to control
-                the license in `builder_meta`.
+                origins, entries.
         """
         if len(task_group) == 0:
             raise Exception("Must have more than one task in the group.")
@@ -225,6 +230,10 @@ class MaterialsDoc(CoreMaterialsDoc):
             )
         ]
 
+        if builder_meta is None:
+            builder_meta = EmmetMeta(license="BY-C" if commercial_license else "BY-NC")  # type: ignore[call-arg]
+        output_license = builder_meta.license
+
         # Entries
         def _entry(task_doc: ValidationTaskDoc, entry_type: RunType | str):
             assert task_doc.input is not None
@@ -243,6 +252,11 @@ class MaterialsDoc(CoreMaterialsDoc):
                     "oxide_type": oxide_type(task_doc.output.structure),
                     "material_id": material_id,
                     "task_id": task_doc.task_id,
+                    "license": (
+                        output_license
+                        if source_licenses is None
+                        else source_licenses[str(task_doc.task_id)]
+                    ),
                     **({"run_type": str(blessed)} if blessed else {}),
                 },
                 "energy": task_doc.output.energy,
@@ -301,9 +315,6 @@ class MaterialsDoc(CoreMaterialsDoc):
                 "Individual material entry must contain at least one GGA, GGA+U, or r2SCAN calculation"
             )
 
-        # Builder meta and license
-        builder_meta = EmmetMeta(license="BY-C" if commercial_license else "BY-NC")  # type: ignore[call-arg]
-
         return cls.from_structure(
             meta_structure=structure,
             material_id=material_id,
@@ -327,6 +338,8 @@ class MaterialsDoc(CoreMaterialsDoc):
         cls,
         task_group: list[ValidationTaskDoc],
         commercial_license: bool = True,
+        *,
+        builder_meta: EmmetMeta | None = None,
         **kwargs,
     ) -> "MaterialsDoc":
         """
@@ -334,14 +347,13 @@ class MaterialsDoc(CoreMaterialsDoc):
 
         Args:
             task_group: List of task document
-            commercial_license: Whether the data should be licensed with BY-C (otherwise BY-NC).
+            commercial_license: Whether to use BY-C when `builder_meta` is omitted.
+            builder_meta: Metadata for the output material.
             **kwargs: Additional fields passed through to `MaterialsDoc.from_structure`.
                 Unknown keys are ignored. The following are computed by this method
                 and must not be supplied (raises TypeError): task_group, meta_structure,
                 structure, material_id, last_updated, created_at, task_ids, calc_types,
-                run_types, task_types, deprecated, deprecated_tasks, origins,
-                builder_meta. Use `commercial_license` to control the license in
-                `builder_meta`.
+                run_types, task_types, deprecated, deprecated_tasks, origins.
         """
         if len(task_group) == 0:
             raise Exception("Must have more than one task in the group.")
@@ -383,8 +395,8 @@ class MaterialsDoc(CoreMaterialsDoc):
         # Deprecated
         deprecated = True
 
-        # Builder meta and license
-        builder_meta = EmmetMeta(license="BY-C" if commercial_license else "BY-NC")  # type: ignore[call-arg]
+        if builder_meta is None:
+            builder_meta = EmmetMeta(license="BY-C" if commercial_license else "BY-NC")  # type: ignore[call-arg]
 
         return cls.from_structure(
             meta_structure=structure,

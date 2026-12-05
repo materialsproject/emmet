@@ -1,7 +1,9 @@
 import logging
+from typing import Literal
 from itertools import groupby, chain
 from collections.abc import Iterator
 
+from emmet.core.base import EmmetMeta
 from emmet.core.io.pymatgen import Structure
 
 from emmet.builders.settings import EmmetBuildSettings
@@ -17,6 +19,8 @@ logger = logging.getLogger(__name__)
 def build_material_docs(
     input_documents: list[ValidationTaskDoc],
     settings: EmmetBuildSettings = EmmetBuildSettings(),
+    *,
+    builder_meta: EmmetMeta | None = None,
     **kwargs,
 ) -> Iterator[MaterialsDoc]:
     """
@@ -35,18 +39,40 @@ def build_material_docs(
             across multiple function calls.
         settings: Builder configuration settings, defaults defined in EmmetBuildSettings.
             Relevant settings: VASP_STRUCTURE_QUALITY_SCORES, VASP_USE_STATICS,
-            VASP_ALLOWED_VASP_TYPES, LTOL, STOL, ANGLE_TOL, and SYMPREC.
+            VASP_ALLOWED_VASP_TYPES, LTOL, STOL, ANGLE_TOL, SYMPREC, and
+            NON_COMMERCIAL_TAGS.
+        builder_meta: Output dataset metadata. If omitted, `commercial_license`
+            controls the license and defaults to BY-C.
         **kwargs: Forwarded to `MaterialsDoc.from_tasks` (and to
             `MaterialsDoc.construct_deprecated_material` on failure), overriding
             the corresponding `settings` values (structure_quality_scores,
             use_statics). Also accepts `filter_map` options: `log_extra`,
-            `_safe`, `_default`. Unknown keys are silently ignored (e.g. a typo
-            like `commercial_licence`). See `MaterialsDoc.from_tasks` for the
-            reserved keys that raise TypeError.
+            `_safe`, `_default`. Entry source licenses are set by the builder.
+
+    Raises:
+        ValueError: A BY-NC build has a task without a batch ID, or a task
+            matches `NON_COMMERCIAL_TAGS` in a build that is not BY-NC.
 
     Returns:
         Iterator[MaterialsDoc]
     """
+    output_license: Literal["BY-C", "BY-NC"] | None
+    if builder_meta is None:
+        output_license = "BY-C" if kwargs.get("commercial_license", True) else "BY-NC"
+    else:
+        output_license = builder_meta.license
+    non_commercial_batches = set(settings.NON_COMMERCIAL_TAGS)
+    source_licenses: dict[str, Literal["BY-C", "BY-NC"]] = {}
+    for task in input_documents:
+        if output_license == "BY-NC" and not task.batch_id:
+            raise ValueError(f"Task {task.task_id} has no batch_id for a BY-NC build.")
+        is_non_commercial = task.batch_id in non_commercial_batches
+        if is_non_commercial and output_license != "BY-NC":
+            raise ValueError(
+                f"Task {task.task_id} has non-commercial batch_id {task.batch_id!r}; "
+                "the dataset must be BY-NC."
+            )
+        source_licenses[str(task.task_id)] = "BY-NC" if is_non_commercial else "BY-C"
 
     def _build(
         formula_group: list[ValidationTaskDoc], settings: EmmetBuildSettings, **kwargs
@@ -63,6 +89,7 @@ def build_material_docs(
                         "structure_quality_scores": settings.VASP_STRUCTURE_QUALITY_SCORES,
                         "use_statics": settings.VASP_USE_STATICS,
                         **kwargs,
+                        "source_licenses": source_licenses,
                     },
                 )
             except Exception as e:
@@ -93,6 +120,7 @@ def build_material_docs(
             _build,
             formula_groups,
             settings=settings,
+            builder_meta=builder_meta,
             **kwargs,
         )
     )
