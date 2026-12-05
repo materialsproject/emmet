@@ -258,6 +258,51 @@ async def test_insertion_electrode_ids(mock_database):
 
 
 @pytest.mark.asyncio
+async def test_insertion_electrode_battery_id_projection(mock_database):
+    """Regression test for #1570: return battery_id by default and in _fields even when absent in DB."""
+    collection = mock_database["insertion_electrodes"]
+    await collection.insert_one(
+        _stored(
+            InsertionElectrodeDoc,
+            material_ids=["mp-aaaaaaft", "mp-aaaaaaan"],
+            working_ion="Li",
+            formula_charge="FePO4",
+            last_updated="2026-09-28T00:00:00+00:00",
+        )
+    )
+    client = _client(
+        insertion_electrodes_resource(CollectionWithKey(collection, "battery_id"))
+    )
+
+    # Default fields (battery_id, last_updated): synthesizes battery_id and drops unrequested deps
+    default_res = client.get("/insertion_electrodes/")
+    assert default_res.status_code == 200, default_res.text
+    assert default_res.json()["data"] == [
+        {
+            "battery_id": "mp-aaaaaaan_Li",
+            "last_updated": "2026-09-28T00:00:00+00:00",
+        }
+    ]
+
+    # Explicit _fields=battery_id,formula_charge + id_format=legacy
+    fields_res = client.get(
+        "/insertion_electrodes/",
+        params={"_fields": "battery_id,formula_charge", "id_format": "legacy"},
+    )
+    assert fields_res.status_code == 200, fields_res.text
+    assert fields_res.json()["data"] == [
+        {"battery_id": "mp-13_Li", "formula_charge": "FePO4"}
+    ]
+
+    # _fields without battery_id does not inject battery_id
+    no_id_res = client.get(
+        "/insertion_electrodes/", params={"_fields": "formula_charge"}
+    )
+    assert no_id_res.status_code == 200, no_id_res.text
+    assert no_id_res.json()["data"] == [{"formula_charge": "FePO4"}]
+
+
+@pytest.mark.asyncio
 async def test_conversion_electrode_ids(mock_database):
     collection = mock_database["conversion_electrodes"]
     await collection.insert_one(

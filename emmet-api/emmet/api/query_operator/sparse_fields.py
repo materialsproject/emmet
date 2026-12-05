@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 from fastapi import Query
 from pydantic import BaseModel
 
@@ -7,11 +9,18 @@ from emmet.core.utils import dynamic_import
 
 
 class SparseFieldsQuery(QueryOperator):
-    def __init__(self, model: type[BaseModel], default_fields: list[str] | None = None):
+    def __init__(
+        self,
+        model: type[BaseModel],
+        default_fields: list[str] | None = None,
+        synthetic_fields: dict[str, Sequence[str]] | None = None,
+    ):
         """
         Args:
             model: PyDantic Model that represents the underlying data source
             default_fields: default fields to return in the API response if no fields are explicitly requested.
+            synthetic_fields: mapping of synthesized response field names to the stored DB
+                component fields required to compute them when projected.
         """
         self.model = model
 
@@ -20,6 +29,11 @@ class SparseFieldsQuery(QueryOperator):
 
         self.default_fields = (
             model_fields if default_fields is None else list(default_fields)
+        )
+        self.synthetic_fields = (
+            {k: tuple(v) for k, v in synthetic_fields.items()}
+            if synthetic_fields
+            else None
         )
 
         def query(
@@ -34,10 +48,25 @@ class SparseFieldsQuery(QueryOperator):
             Pagination parameters for the API Endpoint.
             """
             properties = (
-                _fields.split(",") if isinstance(_fields, str) else self.default_fields
+                [f.strip() for f in _fields.split(",")]
+                if isinstance(_fields, str)
+                else list(self.default_fields)
             )
             if _all_fields:
-                properties = model_fields
+                properties = list(model_fields)
+
+            if self.synthetic_fields:
+                extra_properties: list[str] = []
+                for synth_field, dep_fields in self.synthetic_fields.items():
+                    if synth_field in properties:
+                        for dep in dep_fields:
+                            if dep not in properties and dep not in extra_properties:
+                                extra_properties.append(dep)
+                if extra_properties:
+                    return {
+                        "properties": [*properties, *extra_properties],
+                        "unrequested_properties": extra_properties,
+                    }
 
             return {"properties": properties}
 

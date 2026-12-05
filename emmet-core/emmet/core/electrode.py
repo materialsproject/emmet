@@ -2,10 +2,9 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from functools import cached_property
-from typing import TYPE_CHECKING, overload
+from typing import TYPE_CHECKING, Annotated, overload
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from emmet.core.base import EmmetBaseModel
 from emmet.core.io.pymatgen import (
@@ -20,6 +19,7 @@ from emmet.core.io.pymatgen import (
     PhaseDiagram,
     Species,
 )
+from emmet.core.mpid import AlphaID, MPID
 from emmet.core.types.enums import BatteryType
 from emmet.core.types.pymatgen_types.balanced_reaction_adapter import (
     BalancedReactionType,
@@ -33,13 +33,16 @@ from emmet.core.types.pymatgen_types.element_adapter import ElementType
 from emmet.core.types.pymatgen_types.structure_adapter import StructureType
 from emmet.core.types.typing import (
     DateTimeType,
+    IdDisplayFormat,
     MaterialIdentifierType,
+    format_compound_identifier,
     validate_compound_identifier,
 )
 from emmet.core.utils import type_override, utcnow
 
 if TYPE_CHECKING:
-    from typing import Literal
+    from collections.abc import Sequence
+    from typing import Literal, Self
 
     from emmet.core.types.typing import CompoundIDType
 
@@ -63,6 +66,21 @@ def validate_battery_id(idx: str, as_components: bool = False) -> str | Compound
         use_prefix=True,
         as_components=as_components,
     )
+
+
+def compute_battery_id(
+    material_ids: Sequence[str | MPID | AlphaID],
+    working_ion: str | Element,
+) -> str:
+    """Compute canonical ``battery_id`` from ``material_ids`` and ``working_ion``."""
+    if not material_ids or not working_ion:
+        raise ValueError("No battery identifier could be determined.")
+    alpha_ids = [AlphaID(idx) for idx in material_ids]
+    non_mvc_ids = [idx for idx in alpha_ids if not idx.string.startswith("mvc")]
+    if not non_mvc_ids:
+        raise ValueError("No battery identifier could be determined.")
+    min_mpid = min(non_mvc_ids)
+    return validate_battery_id(f"{min_mpid}_{working_ion}", as_components=False)
 
 
 class VoltagePairDoc(BaseModel):
@@ -288,17 +306,25 @@ class BaseElectrode(EmmetBaseModel):
         None, description="Any warnings related to this electrode data."
     )
 
-    @cached_property
-    def battery_id(self) -> str:
-        """Retrieve battery ID from other fields."""
-        if not self.material_ids or not self.working_ion:
-            raise ValueError("No battery identifer could be determined.")
-        min_mpid = min(
-            idx for idx in self.material_ids if not idx.string.startswith("mvc")
+    battery_id: Annotated[str, IdDisplayFormat(format_compound_identifier)] | None = (
+        Field(
+            None,
+            description="The id for this battery document is the numerically smallest "
+            "material_id followed by the working ion.",
         )
-        return validate_battery_id(
-            f"{min_mpid}_{self.working_ion}", as_components=False
-        )
+    )
+
+    @model_validator(mode="after")
+    def _set_battery_id(self) -> Self:
+        """Populate ``battery_id`` from ``material_ids`` and ``working_ion`` when omitted."""
+        if self.battery_id is None and self.material_ids and self.working_ion:
+            try:
+                self.battery_id = compute_battery_id(
+                    self.material_ids, self.working_ion
+                )
+            except ValueError:
+                pass
+        return self
 
 
 class InsertionElectrodeDoc(InsertionVoltagePairDoc, BaseElectrode):

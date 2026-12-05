@@ -4,6 +4,8 @@ from emmet.api.query_operator import IdFormatQuery, PaginationQuery, SparseField
 from emmet.api.query_operator.dynamic import NumericQuery
 from emmet.api.resource import ReadOnlyResource
 from emmet.api.routes.materials.insertion_electrodes.query_operators import (
+    _BATTERY_ID_COMPONENT_FIELDS,
+    BatteryIdSynthesisQuery,
     MultiBatteryIDQuery,
     WorkingIonQuery,
 )
@@ -22,7 +24,9 @@ def conversion_electrodes_resource(conversion_electrodes_store):
             SparseFieldsQuery(
                 ConversionElectrodeDoc,
                 default_fields=["battery_id", "last_updated"],
+                synthetic_fields={"battery_id": _BATTERY_ID_COMPONENT_FIELDS},
             ),
+            BatteryIdSynthesisQuery(),
             IdFormatQuery(model=ConversionElectrodeDoc),
         ],
         header_processor=GlobalHeaderProcessor(),

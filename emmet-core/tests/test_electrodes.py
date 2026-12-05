@@ -129,6 +129,8 @@ def test_InsertionDocs(insertion_elec):
             suffixes=(Element,),
             use_prefix=True,
         )
+        assert "battery_id" in InsertionElectrodeDoc.model_json_schema()["properties"]
+        assert ie.model_dump()["battery_id"] == ie.battery_id
 
         assert ie.average_voltage == elec.get_average_voltage()
         assert len(ie.material_ids) > 2
@@ -158,6 +160,8 @@ def test_ConversionDocs_from_entries(conversion_elec):
             thermo_type="GGA_GGA+U",
         )
         res_d = vp.model_dump()
+        assert vp.battery_id == "mp-1234_Li"
+        assert res_d["battery_id"] == "mp-1234_Li"
         for k, v in expected.items():
             assert res_d[k] == pytest.approx(v, 0.01)
 
@@ -178,6 +182,8 @@ def test_ConversionDocs_from_composition_and_pd(conversion_elec, test_dir, entri
             thermo_type="GGA_GGA+U",
         )
         res_d = vp.model_dump()
+        assert vp.battery_id == "mp-1234_Li"
+        assert res_d["battery_id"] == "mp-1234_Li"
         for k, v in expected.items():
             assert res_d[k] == pytest.approx(v, 0.01)
 
