@@ -127,7 +127,7 @@ def test_get_next_nearest_neighbors(tin_dioxide, ba_n):
     assert info[5]["connectivity"] == "edge"
     assert info[5]["geometry"]["type"] == "6-coordinate"
     assert len(info[5]["angles"]) == 2
-    assert info[5]["angles"][0] == pytest.approx(83.91397867959587)
+    assert info[5]["angles"] == pytest.approx([70.47423500237566, 83.91397867959587])
     assert info[5]["distance"] == pytest.approx(3.549136232944574)
 
 
