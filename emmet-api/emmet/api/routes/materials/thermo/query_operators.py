@@ -1,10 +1,11 @@
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from fastapi import Query
 
 from emmet.api.query_operator import QueryOperator
 from emmet.api.query_operator.core import InQuery
 from emmet.api.query_operator.identifier import CompoundIDQuery
-from emmet.api.utils import STORE_PARAMS
+from emmet.api.utils import STORE_PARAMS, split_csv
 from emmet.core.thermo import validate_thermo_id
 from emmet.core.types.enums import ThermoType
 from emmet.core.types.typing import CompoundIDType
@@ -51,6 +52,14 @@ class MultiThermoIDQuery(CompoundIDQuery):
         return tid
 
 
+def split_thermo_types(query_str: str) -> list[str]:
+    """Split thermo types and map R2SCAN to r2SCAN, the value r2SCAN thermo docs store (see MultiThermoIDQuery)."""
+    return [
+        RunType.r2SCAN.value if t == ThermoType.R2SCAN.value else t
+        for t in split_csv(query_str)
+    ]
+
+
 @dataclass
 class MultiThermoTypeQuery(InQuery):
     """
@@ -58,6 +67,7 @@ class MultiThermoTypeQuery(InQuery):
     """
 
     field_name: str = "thermo_type"
+    pre_processor: Callable[[str], list[str]] = field(default=split_thermo_types)
 
     def query(
         self,
