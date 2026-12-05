@@ -32,6 +32,7 @@ STORE_PARAMS = dict[
         "id_format",
         "forward",
         "pagination_token",
+        "unrequested_properties",
     ],
     Any,
 ]

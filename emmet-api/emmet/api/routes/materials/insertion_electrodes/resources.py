@@ -9,6 +9,8 @@ from emmet.api.query_operator import (
 )
 from emmet.api.resource import ReadOnlyResource
 from emmet.api.routes.materials.insertion_electrodes.query_operators import (
+    _BATTERY_ID_COMPONENT_FIELDS,
+    BatteryIdSynthesisQuery,
     ElectrodeElementsQuery,
     ElectrodeFormulaQuery,
     ElectrodesChemsysQuery,
@@ -46,8 +48,10 @@ def insertion_electrodes_resource(insertion_electrodes_store):
             SparseFieldsQuery(
                 InsertionElectrodeDoc,
                 default_fields=["battery_id", "last_updated"],
+                synthetic_fields={"battery_id": _BATTERY_ID_COMPONENT_FIELDS},
             ),
             SortQuery(fields=sort_fields, max_num=1),
+            BatteryIdSynthesisQuery(),
             IdFormatQuery(model=InsertionElectrodeDoc),
         ],
         header_processor=GlobalHeaderProcessor(),

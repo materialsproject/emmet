@@ -111,8 +111,13 @@ def test_find_identifier_paths_is_not_misled_by_str_fields_holding_ids():
 
 def test_find_identifier_paths_of_served_models():
     # regression guard for the nested identifiers `id_format` is expected to reach
+    from emmet.core.electrode import ConversionElectrodeDoc, InsertionElectrodeDoc
     from emmet.core.summary import SummaryDoc
     from emmet.core.vasp.material import MaterialsDoc
+
+    for electrode_cls in (InsertionElectrodeDoc, ConversionElectrodeDoc):
+        electrode_paths = _names(find_identifier_paths(electrode_cls))
+        assert electrode_paths[("battery_id",)] == "format_compound_identifier"
 
     summary = _names(find_identifier_paths(SummaryDoc))
     assert summary[("material_id",)] == "format_identifier"

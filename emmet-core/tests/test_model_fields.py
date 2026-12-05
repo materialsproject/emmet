@@ -153,6 +153,7 @@ ref_model_fields = {
     ],
     "emmet.core.electrode.InsertionElectrodeDoc": [
         "builder_meta",
+        "battery_id",
         "battery_type",
         "thermo_type",
         "battery_formula",
