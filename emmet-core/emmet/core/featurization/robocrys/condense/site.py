@@ -252,7 +252,7 @@ class SiteAnalyzer:
                     nnn_site.index, jimage=nnn_site.jimage
                 )
             }
-            shared_sites = nn_sites_set.intersection(sites)
+            shared_sites = sorted(nn_sites_set.intersection(sites))
             n_shared_atoms = len(shared_sites)
 
             if n_shared_atoms == 1:
