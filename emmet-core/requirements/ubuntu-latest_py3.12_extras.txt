@@ -18,7 +18,7 @@ bibtexparser==1.4.4
     # via pymatgen-core
 blake3==1.0.11
     # via emmet-core (pyproject.toml)
-certifi==2026.10.23
+certifi==2026.11.20
     # via requests
 cfgv==3.5.0
     # via pre-commit
@@ -50,7 +50,7 @@ email-validator==2.3.0
     # via pydantic
 execnet==2.1.2
     # via pytest-xdist
-filelock==4.2.9
+filelock==4.3.0
     # via
     #   python-discovery
     #   virtualenv
@@ -270,7 +270,7 @@ pymatgen-core==2026.10.31
     #   pymatgen-io-validation
 pymatgen-io-validation==0.1.4
     # via emmet-core (pyproject.toml)
-pymongo==4.19.0
+pymongo==4.20.2
     # via emmet-core (pyproject.toml)
 pyparsing==3.3.3
     # via
