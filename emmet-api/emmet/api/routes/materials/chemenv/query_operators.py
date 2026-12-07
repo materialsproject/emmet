@@ -3,7 +3,7 @@ from typing import get_args
 
 from fastapi import Query
 from emmet.api.query_operator import QueryOperator
-from emmet.api.utils import STORE_PARAMS, match_case
+from emmet.api.utils import STORE_PARAMS, match_case, split_csv
 from emmet.core.chemenv import (
     COORDINATION_GEOMETRIES,
     COORDINATION_GEOMETRIES_IUCR,
@@ -66,10 +66,8 @@ class ChemEnvQuery(QueryOperator):
                 {
                     "chemenv_iucr": {
                         "$in": [
-                            match_case(
-                                entry.strip(), get_args(COORDINATION_GEOMETRIES_IUCR)
-                            )
-                            for entry in chemenv_iucr.split(",")
+                            match_case(entry, get_args(COORDINATION_GEOMETRIES_IUCR))
+                            for entry in split_csv(chemenv_iucr)
                         ]
                     }
                 }
@@ -80,10 +78,8 @@ class ChemEnvQuery(QueryOperator):
                 {
                     "chemenv_iupac": {
                         "$in": [
-                            match_case(
-                                entry.strip(), get_args(COORDINATION_GEOMETRIES_IUPAC)
-                            )
-                            for entry in chemenv_iupac.split(",")
+                            match_case(entry, get_args(COORDINATION_GEOMETRIES_IUPAC))
+                            for entry in split_csv(chemenv_iupac)
                         ]
                     }
                 }
@@ -94,10 +90,8 @@ class ChemEnvQuery(QueryOperator):
                 {
                     "chemenv_name": {
                         "$in": [
-                            match_case(
-                                entry.strip(), get_args(COORDINATION_GEOMETRIES_NAMES)
-                            )
-                            for entry in chemenv_name.split(",")
+                            match_case(entry, get_args(COORDINATION_GEOMETRIES_NAMES))
+                            for entry in split_csv(chemenv_name)
                         ]
                     }
                 }
@@ -108,8 +102,8 @@ class ChemEnvQuery(QueryOperator):
                 {
                     "chemenv_symbol": {
                         "$in": [
-                            match_case(entry.strip(), get_args(COORDINATION_GEOMETRIES))
-                            for entry in chemenv_symbol.split(",")
+                            match_case(entry, get_args(COORDINATION_GEOMETRIES))
+                            for entry in split_csv(chemenv_symbol)
                         ]
                     }
                 }

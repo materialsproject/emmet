@@ -6,7 +6,7 @@ from emmet.core.io.pymatgen import Ordering
 
 from emmet.api.query_operator import BoolQuery, QueryOperator
 from emmet.api.query_operator.core import MultiMaterialIDQuery
-from emmet.api.utils import STORE_PARAMS
+from emmet.api.utils import STORE_PARAMS, split_csv
 
 
 class HasPropsQuery(QueryOperator):
@@ -24,7 +24,7 @@ class HasPropsQuery(QueryOperator):
         crit = {}
 
         if has_props:
-            for entry in [prop.strip().lower() for prop in has_props.split(",")]:
+            for entry in [prop.lower() for prop in split_csv(has_props)]:
                 crit[f"has_props.{entry}"] = True
 
         return {"criteria": crit}

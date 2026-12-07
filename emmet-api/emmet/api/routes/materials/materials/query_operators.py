@@ -16,7 +16,7 @@ from emmet.api.routes.materials.materials.utils import (
     chemsys_to_criteria,
     formula_to_criteria,
 )
-from emmet.api.utils import STORE_PARAMS, match_case
+from emmet.api.utils import STORE_PARAMS, match_case, split_csv
 from emmet.core.symmetry import (
     CrystalSystem,
     _get_space_group_symbol_to_number_mapping,
@@ -182,8 +182,8 @@ class SymmetryQuery(QueryOperator):
         if isinstance(spacegroup_symbol, str):
             SPACE_GROUP_SYMBOL_TO_NUMBER = _get_space_group_symbol_to_number_mapping()
             space_group_symbols = [
-                match_case(sgs.strip(), SPACE_GROUP_SYMBOL_TO_NUMBER)
-                for sgs in spacegroup_symbol.split(",")
+                match_case(sgs, SPACE_GROUP_SYMBOL_TO_NUMBER)
+                for sgs in split_csv(spacegroup_symbol)
             ]
             if (
                 len(
