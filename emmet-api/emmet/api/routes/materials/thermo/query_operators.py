@@ -5,7 +5,7 @@ from fastapi import Query
 from emmet.api.query_operator import QueryOperator
 from emmet.api.query_operator.core import InQuery
 from emmet.api.query_operator.identifier import CompoundIDQuery
-from emmet.api.utils import STORE_PARAMS, split_csv
+from emmet.api.utils import STORE_PARAMS, match_case, split_csv
 from emmet.core.thermo import validate_thermo_id
 from emmet.core.types.enums import ThermoType
 from emmet.core.types.typing import CompoundIDType
@@ -53,10 +53,14 @@ class MultiThermoIDQuery(CompoundIDQuery):
 
 
 def split_thermo_types(query_str: str) -> list[str]:
-    """Split thermo types and map R2SCAN to r2SCAN, the value r2SCAN thermo docs store (see MultiThermoIDQuery)."""
+    """Split thermo types, match their case to the ThermoType and RunType values,
+    and map R2SCAN to r2SCAN, the value r2SCAN thermo docs store (see MultiThermoIDQuery).
+    """
+    allowed = [t.value for t in ThermoType] + [r.value for r in RunType]
+    thermo_types = [match_case(t, allowed) for t in split_csv(query_str)]
     return [
         RunType.r2SCAN.value if t == ThermoType.R2SCAN.value else t
-        for t in split_csv(query_str)
+        for t in thermo_types
     ]
 
 

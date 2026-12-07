@@ -15,7 +15,8 @@ from emmet.api.routes.materials.similarity.query_operators import (
 
 
 @pytest.mark.parametrize(
-    "method", [None, "CrystalNN", "CRYSTALNN", SimilarityMethod.CRYSTALNN]
+    "method",
+    [None, "CrystalNN", "CRYSTALNN", "crystalnn", SimilarityMethod.CRYSTALNN],
 )
 def test_similarity_structure_search(test_dir, method):
 

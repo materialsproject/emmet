@@ -16,6 +16,9 @@ def test_has_props_query():
     assert op.query(has_props="electronic_structure, thermo") == {
         "criteria": {"has_props.electronic_structure": True, "has_props.thermo": True}
     }
+    assert op.query(has_props="Electronic_Structure, THERMO") == {
+        "criteria": {"has_props.electronic_structure": True, "has_props.thermo": True}
+    }
 
 
 def test_material_ids_query():

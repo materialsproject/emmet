@@ -56,6 +56,10 @@ def test_query_propagates_legacy_value(material_op):
         "criteria": {},
         "id_format": "legacy",
     }
+    assert material_op.query(id_format="Legacy") == {
+        "criteria": {},
+        "id_format": "legacy",
+    }
 
 
 def test_query_propagates_alpha_value(material_op):
@@ -66,7 +70,7 @@ def test_query_propagates_alpha_value(material_op):
 
 
 def test_query_propagates_invalid_value_unchanged(material_op):
-    # ``query`` doesn't validate; it forwards whatever arrived. ``post_process``
+    # ``query`` doesn't validate. It forwards the lowercased value. ``post_process``
     # is responsible for handling unknown values defensively.
     assert material_op.query(id_format="banana") == {
         "criteria": {},

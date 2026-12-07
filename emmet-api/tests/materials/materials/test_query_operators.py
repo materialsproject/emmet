@@ -115,6 +115,9 @@ def test_symmetry_query():
     assert op.query(spacegroup_symbol="P6_3/mmc") == {
         "criteria": {"symmetry.number": 194}
     }
+    assert op.query(crystal_system="hexagonal", spacegroup_symbol="p6_3/MMC") == {
+        "criteria": {"symmetry.crystal_system": "Hexagonal", "symmetry.number": 194}
+    }
     assert op.query(spacegroup_number=194) == {"criteria": {"symmetry.number": 194}}
 
     for aux_query in [

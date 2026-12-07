@@ -16,3 +16,11 @@ def test_thermo_type_operator_maps_r2scan():
     assert op.query(thermo_types="GGA_GGA+U,R2SCAN") == {
         "criteria": {"thermo_type": {"$in": ["GGA_GGA+U", "r2SCAN"]}}
     }
+
+
+def test_thermo_type_operator_ignores_case():
+    op = MultiThermoTypeQuery()
+
+    assert op.query(thermo_types="gga_gga+u, r2scan, gga") == {
+        "criteria": {"thermo_type": {"$in": ["GGA_GGA+U", "r2SCAN", "GGA"]}}
+    }

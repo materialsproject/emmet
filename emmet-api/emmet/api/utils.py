@@ -41,6 +41,11 @@ def split_csv(x: str) -> list[str]:
     return [y.strip() for y in x.split(",")]
 
 
+def match_case(value: str, allowed: Iterable[str]) -> str:
+    """Return the item of `allowed` equal to `value` ignoring case, else `value`."""
+    return next((a for a in allowed if a.lower() == value.lower()), value)
+
+
 def merge_queries(queries: list[STORE_PARAMS]) -> STORE_PARAMS:
     criteria: STORE_PARAMS = {}
     properties: list[str] = []

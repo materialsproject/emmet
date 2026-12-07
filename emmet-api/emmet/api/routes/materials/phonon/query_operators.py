@@ -41,7 +41,7 @@ class PhononMethodQuery(QueryOperator):
         ),
     ) -> STORE_PARAMS:
         crit = {}
-        if phonon_method in {"dfpt", "phonopy", "pheasy"}:
-            crit = {"phonon_method": phonon_method}
+        if phonon_method and phonon_method.lower() in {"dfpt", "phonopy", "pheasy"}:
+            crit = {"phonon_method": phonon_method.lower()}
 
         return {"criteria": crit}

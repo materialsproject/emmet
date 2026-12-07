@@ -3,7 +3,7 @@
 from fastapi import HTTPException, Query
 
 from emmet.api.query_operator import QueryOperator
-from emmet.api.utils import STORE_PARAMS
+from emmet.api.utils import STORE_PARAMS, match_case
 from emmet.core.similarity import SimilarityMethod, _vector_from_hex_and_norm
 
 SIM_METHOD_TO_FEAT_VEC_LENGTH = {
@@ -67,7 +67,9 @@ class SimilarityFeatureVectorQuery(QueryOperator):
             sim_method = (
                 SimilarityMethod[method]
                 if method in SimilarityMethod.__members__
-                else SimilarityMethod(method)
+                else SimilarityMethod(
+                    match_case(method, [m.value for m in SimilarityMethod])
+                )
             )
         else:
             sim_method = method
