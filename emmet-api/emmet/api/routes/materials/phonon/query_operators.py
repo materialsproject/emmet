@@ -7,7 +7,8 @@ from functools import partial
 from fastapi import Query
 
 from emmet.api.query_operator import InQuery, QueryOperator
-from emmet.api.utils import STORE_PARAMS, process_identifiers
+from emmet.api.utils import STORE_PARAMS, match_case, process_identifiers
+from emmet.core.phonon import PhononMethod
 
 
 @dataclass
@@ -41,7 +42,8 @@ class PhononMethodQuery(QueryOperator):
         ),
     ) -> STORE_PARAMS:
         crit = {}
-        if phonon_method and phonon_method.lower() in {"dfpt", "phonopy", "pheasy"}:
-            crit = {"phonon_method": phonon_method.lower()}
+        if phonon_method:
+            allowed = [m.value for m in PhononMethod]
+            crit = {"phonon_method": match_case([phonon_method], allowed)[0]}
 
         return {"criteria": crit}

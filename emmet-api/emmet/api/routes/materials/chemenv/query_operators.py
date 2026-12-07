@@ -65,10 +65,10 @@ class ChemEnvQuery(QueryOperator):
             crit.update(
                 {
                     "chemenv_iucr": {
-                        "$in": [
-                            match_case(entry, get_args(COORDINATION_GEOMETRIES_IUCR))
-                            for entry in split_csv(chemenv_iucr)
-                        ]
+                        "$in": match_case(
+                            split_csv(chemenv_iucr),
+                            get_args(COORDINATION_GEOMETRIES_IUCR),
+                        )
                     }
                 }
             )
@@ -77,10 +77,10 @@ class ChemEnvQuery(QueryOperator):
             crit.update(
                 {
                     "chemenv_iupac": {
-                        "$in": [
-                            match_case(entry, get_args(COORDINATION_GEOMETRIES_IUPAC))
-                            for entry in split_csv(chemenv_iupac)
-                        ]
+                        "$in": match_case(
+                            split_csv(chemenv_iupac),
+                            get_args(COORDINATION_GEOMETRIES_IUPAC),
+                        )
                     }
                 }
             )
@@ -89,10 +89,10 @@ class ChemEnvQuery(QueryOperator):
             crit.update(
                 {
                     "chemenv_name": {
-                        "$in": [
-                            match_case(entry, get_args(COORDINATION_GEOMETRIES_NAMES))
-                            for entry in split_csv(chemenv_name)
-                        ]
+                        "$in": match_case(
+                            split_csv(chemenv_name),
+                            get_args(COORDINATION_GEOMETRIES_NAMES),
+                        )
                     }
                 }
             )
@@ -101,10 +101,9 @@ class ChemEnvQuery(QueryOperator):
             crit.update(
                 {
                     "chemenv_symbol": {
-                        "$in": [
-                            match_case(entry, get_args(COORDINATION_GEOMETRIES))
-                            for entry in split_csv(chemenv_symbol)
-                        ]
+                        "$in": match_case(
+                            split_csv(chemenv_symbol), get_args(COORDINATION_GEOMETRIES)
+                        )
                     }
                 }
             )

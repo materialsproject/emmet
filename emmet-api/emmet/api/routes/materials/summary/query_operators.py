@@ -1,18 +1,23 @@
 from collections import defaultdict
 from dataclasses import dataclass
+from enum import Enum
 
 from fastapi import Query
 from emmet.core.io.pymatgen import Ordering
+from emmet.core.summary import HasProps
 
 from emmet.api.query_operator import BoolQuery, QueryOperator
 from emmet.api.query_operator.core import MultiMaterialIDQuery
-from emmet.api.utils import STORE_PARAMS, split_csv
+from emmet.api.utils import STORE_PARAMS, match_case, split_csv
 
 
+@dataclass
 class HasPropsQuery(QueryOperator):
     """
     Method to generate a query on whether a material has a certain property
     """
+
+    has_props_enum: type[Enum] = HasProps
 
     def query(
         self,
@@ -24,7 +29,8 @@ class HasPropsQuery(QueryOperator):
         crit = {}
 
         if has_props:
-            for entry in [prop.lower() for prop in split_csv(has_props)]:
+            allowed = [p.value for p in self.has_props_enum]
+            for entry in match_case(split_csv(has_props), allowed):
                 crit[f"has_props.{entry}"] = True
 
         return {"criteria": crit}

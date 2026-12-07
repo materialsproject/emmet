@@ -68,7 +68,7 @@ class SimilarityFeatureVectorQuery(QueryOperator):
                 SimilarityMethod[method]
                 if method in SimilarityMethod.__members__
                 else SimilarityMethod(
-                    match_case(method, [m.value for m in SimilarityMethod])
+                    match_case([method], [m.value for m in SimilarityMethod])[0]
                 )
             )
         else:

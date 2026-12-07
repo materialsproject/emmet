@@ -1,3 +1,6 @@
+import pytest
+from fastapi import HTTPException
+
 from emmet.api.routes.materials.chemenv.query_operators import ChemEnvQuery
 
 
@@ -47,3 +50,15 @@ def test_chemenv_query_operator_ignores_case():
             "chemenv_symbol": {"$in": ["SS:4", "PP:5"]},
         }
     }
+
+    with pytest.raises(HTTPException) as exc:
+        op.query(
+            chemenv_iucr=None,
+            chemenv_iupac=None,
+            chemenv_name=None,
+            chemenv_symbol="SS:4, foo",
+            species=None,
+            csm_min=None,
+            csm_max=None,
+        )
+    assert exc.value.status_code == 422

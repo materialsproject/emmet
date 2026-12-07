@@ -7,6 +7,7 @@ import inspect
 from typing import TYPE_CHECKING, Any, Literal
 
 from bson.objectid import ObjectId
+from fastapi import HTTPException
 
 from emmet.core.mpid import STRICT_ID_PREFIXES, AlphaID, check_strict_identifier
 from emmet.core.types.typing import ID_PADLEN, ID_PREFIX
@@ -41,9 +42,17 @@ def split_csv(x: str) -> list[str]:
     return [y.strip() for y in x.split(",")]
 
 
-def match_case(value: str, allowed: Iterable[str]) -> str:
-    """Return the item of `allowed` equal to `value` ignoring case, else `value`."""
-    return next((a for a in allowed if a.lower() == value.lower()), value)
+def match_case(values: list[str], allowed: Iterable[str]) -> list[str]:
+    """Return the item of `allowed` that equals each of `values`, ignoring case.
+
+    Raises a 422 error that lists the values with no match.
+    """
+    allowed_by_lower = {a.lower(): a for a in allowed}
+    if unknown := [v for v in values if v.lower() not in allowed_by_lower]:
+        raise HTTPException(
+            status_code=422, detail=f"Unknown value(s): {', '.join(map(repr, unknown))}"
+        )
+    return [allowed_by_lower[v.lower()] for v in values]
 
 
 def merge_queries(queries: list[STORE_PARAMS]) -> STORE_PARAMS:

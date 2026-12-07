@@ -181,23 +181,9 @@ class SymmetryQuery(QueryOperator):
 
         if isinstance(spacegroup_symbol, str):
             SPACE_GROUP_SYMBOL_TO_NUMBER = _get_space_group_symbol_to_number_mapping()
-            space_group_symbols = [
-                match_case(sgs, SPACE_GROUP_SYMBOL_TO_NUMBER)
-                for sgs in split_csv(spacegroup_symbol)
-            ]
-            if (
-                len(
-                    invalid_sgs := {
-                        sgs
-                        for sgs in space_group_symbols
-                        if sgs not in SPACE_GROUP_SYMBOL_TO_NUMBER
-                    }
-                )
-                > 0
-            ):
-                raise ValueError(
-                    f"Unknown space group symbol(s): {', '.join(sorted(invalid_sgs))}"
-                )
+            space_group_symbols = match_case(
+                split_csv(spacegroup_symbol), SPACE_GROUP_SYMBOL_TO_NUMBER
+            )
 
             new_sgn: list[int] = [
                 SPACE_GROUP_SYMBOL_TO_NUMBER[sgs] for sgs in space_group_symbols

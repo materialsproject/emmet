@@ -55,14 +55,11 @@ class MultiThermoIDQuery(CompoundIDQuery):
 def split_thermo_types(query_str: str) -> list[str]:
     """Split thermo types and match their case to the ThermoType and RunType values.
 
-    R2SCAN is mapped to r2SCAN, which thermo docs store (see MultiThermoIDQuery).
+    ThermoType.R2SCAN is left out, so R2SCAN matches r2SCAN, which thermo docs
+    store (see MultiThermoIDQuery).
     """
-    allowed = [t.value for t in ThermoType] + [r.value for r in RunType]
-    thermo_types = [match_case(t, allowed) for t in split_csv(query_str)]
-    return [
-        RunType.r2SCAN.value if t == ThermoType.R2SCAN.value else t
-        for t in thermo_types
-    ]
+    allowed = [t.value for t in ThermoType if t != ThermoType.R2SCAN]
+    return match_case(split_csv(query_str), allowed + [r.value for r in RunType])
 
 
 @dataclass

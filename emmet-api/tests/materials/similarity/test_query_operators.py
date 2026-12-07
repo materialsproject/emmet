@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+from fastapi import HTTPException
 
 from emmet.core.similarity import (
     SimilarityMethod,
@@ -60,3 +61,20 @@ def test_similarity_structure_search(test_dir, method):
     doc = [{"meta": {"count": {"total": limit}}}]
     assert op.post_process(doc, q) == doc
     assert "total_doc" in op.meta()
+
+
+def test_similarity_rejects_unknown_method():
+    op = SimilarityFeatureVectorQuery()
+    fv = np.random.rand(
+        SIM_METHOD_TO_FEAT_VEC_LENGTH[SimilarityMethod.CRYSTALNN]
+    ).tolist()
+    fv_hex, fv_norm = _vector_to_hex_and_norm(fv)
+
+    with pytest.raises(HTTPException) as exc:
+        op.query(
+            feature_vector_hex=fv_hex,
+            feature_vector_norm=fv_norm,
+            method="foo",
+            _limit=10,
+        )
+    assert exc.value.status_code == 422
