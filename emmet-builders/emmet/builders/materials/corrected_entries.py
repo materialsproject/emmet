@@ -133,9 +133,9 @@ def build_corrected_entries_doc(
                     f"Could not determine the entry type of the entries for chemsys: {chemsys}"
                 )
             else:
-                thermo_type = str(next(iter(all_entry_types)))
+                thermo_key = str(next(iter(all_entry_types)))
 
-            corrected_entries[thermo_type] = copy.deepcopy(input.entries)
+            corrected_entries[thermo_key] = copy.deepcopy(input.entries)
 
     metadata = {} if builder_meta is None else {"builder_meta": builder_meta}
     return CorrectedEntriesDoc(  # type: ignore[call-arg]
