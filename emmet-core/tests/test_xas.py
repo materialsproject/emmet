@@ -82,8 +82,8 @@ def test_arrow(xas_dict):
 
 @pytest.mark.parametrize(
     "spectrum_id",
-    ["mp-779827-XANES-O-K", "aaabsjpj-XANES-O-K"],
-    ids=["legacy", "alpha"],
+    ["mp-779827-XANES-O-K", "aaabsjpj-XANES-O-K", "mp-779827-xanes-O-k"],
+    ids=["legacy", "alpha", "lowercase"],
 )
 def test_format_spectrum_id_legacy_view_always_returns_mp_prefix(spectrum_id):
     from emmet.core.xas import format_spectrum_id
