@@ -29,26 +29,41 @@ from emmet.core.vasp.calc_types.enums import RunType
 from emmet.core.vasp.calculation import PotcarSpec
 
 
+DATASET_SEPARATOR = ":"
+
+
 @type_override({"suffix": ThermoType})
 class EntryID(BaseModel):
     identifier: MaterialIdentifierType
     suffix: RunType | ThermoType
     separator: str = Field(default="-")
+    dataset: str | None = Field(
+        default=None,
+        description="Dataset the entry belongs to, rendered as `:<dataset>` after the suffix.",
+    )
 
     @model_validator(mode="before")
     def validate_string(cls, data: Any) -> Any:
         if isinstance(data, str):
             sep = cls.model_fields["separator"].default
+            data, _, dataset = data.partition(DATASET_SEPARATOR)
             parts = data.rsplit(sep, 1)
-            return {"identifier": parts[0], "suffix": parts[1]}
+            return {
+                "identifier": parts[0],
+                "suffix": parts[1],
+                "dataset": dataset or None,
+            }
 
         return data
 
     def __repr__(self) -> str:
-        return f"EntryID(identifier={repr(self.identifier)}, suffix={repr(self.suffix)}, separator='{self.separator}')"
+        return f"EntryID(identifier={repr(self.identifier)}, suffix={repr(self.suffix)}, separator='{self.separator}', dataset={repr(self.dataset)})"
 
     def __str__(self) -> str:
-        return self.separator.join([self.identifier.string, self.suffix.value])
+        entry_id = self.separator.join([self.identifier.string, self.suffix.value])
+        if self.dataset:
+            return f"{entry_id}{DATASET_SEPARATOR}{self.dataset}"
+        return entry_id
 
     def __eq__(self, other) -> bool:
         if other is None:
@@ -59,6 +74,7 @@ class EntryID(BaseModel):
                 self.identifier == other.identifier
                 and self.suffix == other.suffix
                 and self.separator == other.separator
+                and self.dataset == other.dataset
             )
 
         if isinstance(other, str):
@@ -97,7 +113,7 @@ def format_entry_id(value: Any, *, legacy: bool) -> Any:
 
 
 EntryIDType = Annotated[EntryID, IdDisplayFormat(format_entry_id)]
-"""An `EntryID`, which documents hold as `{identifier, suffix, separator}`."""
+"""An `EntryID`, which documents hold as `{identifier, suffix, separator, dataset}`."""
 
 
 class TypedCEDataDict(TypedDict):
