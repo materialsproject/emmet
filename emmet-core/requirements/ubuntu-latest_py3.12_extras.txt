@@ -50,7 +50,7 @@ email-validator==2.3.0
     # via pydantic
 execnet==2.1.2
     # via pytest-xdist
-filelock==4.2.9
+filelock==4.3.0
     # via
     #   python-discovery
     #   virtualenv
