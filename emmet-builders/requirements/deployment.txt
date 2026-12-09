@@ -61,7 +61,7 @@ cython==3.0.8
     # via chgnet
 dgl==2.2.1
     # via matgl
-dnspython==2.6.1
+dnspython==2.9.2
     # via
     #   maggma
     #   pymongo
@@ -71,7 +71,7 @@ exceptiongroup==1.2.0
     # via anyio
 fastapi==0.109.2
     # via maggma
-filelock==4.3.0
+filelock==4.4.1
     # via
     #   torch
     #   triton
@@ -295,7 +295,7 @@ pymatgen-analysis-alloys==0.0.6
     # via emmet-core
 pymatgen-analysis-diffusion==2023.8.15
     # via emmet-core
-pymongo==4.18.2
+pymongo==4.18.3
     # via
     #   maggma
     #   matminer

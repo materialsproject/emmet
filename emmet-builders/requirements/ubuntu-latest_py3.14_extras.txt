@@ -48,7 +48,7 @@ emmet-core[all]==0.88.1
     # via emmet-builders (pyproject.toml)
 execnet==2.1.2
     # via pytest-xdist
-filelock==4.3.0
+filelock==4.4.1
     # via
     #   python-discovery
     #   virtualenv
@@ -327,7 +327,7 @@ pymdown-extensions==12.3
     # via
     #   mkdocs-material
     #   mkdocstrings
-pymongo==4.19.0
+pymongo==4.18.3
     # via emmet-core
 pyparsing==3.3.3
     # via
@@ -404,7 +404,7 @@ tabulate==0.10.0
     # via pymatgen-core
 tifffile==2026.10.15
     # via scikit-image
-tornado==6.6
+tornado==6.6.1
     # via livereload
 tqdm==4.70.1
     # via pymatgen-core
@@ -433,5 +433,5 @@ virtualenv==21.15.6
     # via pre-commit
 watchdog==7.1.0
     # via mkdocs
-wcmatch==12.0
+wcmatch==13.0
     # via mkdocs-awesome-pages-plugin
