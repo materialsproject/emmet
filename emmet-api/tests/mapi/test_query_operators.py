@@ -5,6 +5,7 @@ import pytest
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
+from emmet.api.core.settings import MAPISettings
 from emmet.api.query_operator import (
     NumericQuery,
     PaginationQuery,
@@ -88,6 +89,14 @@ def test_sort_query_rejects_unlisted_field():
         op.query(_sort_fields="-k_vrh")
     assert exc.value.status_code == 400
     assert "k_vrh" in exc.value.detail
+
+
+def test_sort_query_accepts_elastic_moduli():
+    op = SortQuery(fields=MAPISettings().SORT_FIELDS)
+    for modulus in ("bulk_modulus", "shear_modulus"):
+        for average in ("voigt", "reuss", "vrh"):
+            field = f"{modulus}.{average}"
+            assert op.query(_sort_fields=f"-{field}") == {"sort": {field: -1}}
 
 
 @pytest.fixture()
