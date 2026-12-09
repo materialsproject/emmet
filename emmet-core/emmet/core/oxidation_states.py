@@ -17,8 +17,10 @@ if TYPE_CHECKING:
     from emmet.core.types.typing import MaterialIdentifierType
 
 
-class OxiStateAssigner(ValueEnum):
+logger = logging.getLogger(__name__)
 
+
+class OxiStateAssigner(ValueEnum):
     MANUAL = "Manual"
     BVA = "Bond Valence Analysis"
     GUESS = "Oxidation State Guess"
@@ -83,7 +85,6 @@ class OxidationStateDoc(PropertyDoc):
                 "possible_valences": struct_valences,
                 "average_oxidation_states": average_oxidation_states,
                 "method": OxiStateAssigner.MANUAL,
-                "state": "successful",
             }
             return super().from_structure(
                 meta_structure=structure, material_id=material_id, **d, **kwargs
@@ -134,7 +135,8 @@ class OxidationStateDoc(PropertyDoc):
                     )
 
                 oxi_state_dict = {
-                    str(el): np.mean(oxi_states) for el, oxi_states in site_oxidation_list.items()  # type: ignore
+                    str(el): np.mean(oxi_states)
+                    for el, oxi_states in site_oxidation_list.items()  # type: ignore
                 }
 
                 d.update(
@@ -144,7 +146,7 @@ class OxidationStateDoc(PropertyDoc):
                 )
 
             except Exception:
-                logging.debug(
+                logger.debug(
                     f"BVAnalyzer failed for {structure.composition.reduced_composition}. Trying oxi_state_guesses."
                 )
                 d["method"] = OxiStateAssigner.GUESS
@@ -171,9 +173,8 @@ class OxidationStateDoc(PropertyDoc):
                 )
 
             except Exception as e:
-                logging.error("Oxidation state guess failed with: {}".format(e))
+                logger.error("Oxidation state guess failed with: {}".format(e))
                 d["warnings"] = ["Oxidation state guessing failed."]
-                d["state"] = "unsuccessful"
                 d["method"] = None
 
         return super().from_structure(

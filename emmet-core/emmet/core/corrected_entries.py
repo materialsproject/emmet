@@ -8,11 +8,8 @@ from emmet.core.types.pymatgen_types.computed_entries_adapter import (
     ComputedStructureEntryType,
 )
 from emmet.core.types.typing import DateTimeType
-from emmet.core.utils import type_override
-from emmet.core.vasp.calc_types.enums import RunType
 
 
-@type_override({"entries": dict[ThermoType, list[ComputedStructureEntryType]]})
 class CorrectedEntriesDoc(EmmetBaseModel):
     """
     A corrected entries document
@@ -26,7 +23,7 @@ class CorrectedEntriesDoc(EmmetBaseModel):
         description="Dash-delimited string of elements in the material.",
     )
 
-    entries: dict[RunType | ThermoType, list[ComputedStructureEntryType]] = Field(
+    entries: dict[ThermoType, list[ComputedStructureEntryType]] = Field(
         ...,
         description="List of all corrected entries that are valid for the specified thermo type.",
     )

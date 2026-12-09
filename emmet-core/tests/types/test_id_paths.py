@@ -231,6 +231,7 @@ def test_format_entry_id_dict_form():
     [
         ("mp-aaacidek-GGA", True, "mp-1056702-GGA"),
         ("mp-1056702-GGA", False, "mp-aaacidek-GGA"),
+        ("mp-aaacidek-GGA:gnome", True, "mp-1056702-GGA:gnome"),
         (None, True, None),
         ("", True, ""),
         ({}, True, {}),

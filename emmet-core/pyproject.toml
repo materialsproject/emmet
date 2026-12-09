@@ -80,3 +80,6 @@ docs = [
   "sphinx-autodoc-typehints",
   "myst-parser",
 ]
+
+[tool.uv]
+extra-build-dependencies = { pycodcif = ["swig<4.2"] }

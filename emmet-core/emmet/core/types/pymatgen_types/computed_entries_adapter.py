@@ -29,26 +29,41 @@ from emmet.core.vasp.calc_types.enums import RunType
 from emmet.core.vasp.calculation import PotcarSpec
 
 
+DATASET_SEPARATOR = ":"
+
+
 @type_override({"suffix": ThermoType})
 class EntryID(BaseModel):
     identifier: MaterialIdentifierType
     suffix: RunType | ThermoType
     separator: str = Field(default="-")
+    dataset: str | None = Field(
+        default=None,
+        description="Dataset the entry belongs to, rendered as `:<dataset>` after the suffix.",
+    )
 
     @model_validator(mode="before")
     def validate_string(cls, data: Any) -> Any:
         if isinstance(data, str):
             sep = cls.model_fields["separator"].default
+            data, _, dataset = data.partition(DATASET_SEPARATOR)
             parts = data.rsplit(sep, 1)
-            return {"identifier": parts[0], "suffix": parts[1]}
+            return {
+                "identifier": parts[0],
+                "suffix": parts[1],
+                "dataset": dataset or None,
+            }
 
         return data
 
     def __repr__(self) -> str:
-        return f"EntryID(identifier={repr(self.identifier)}, suffix={repr(self.suffix)}, separator='{self.separator}')"
+        return f"EntryID(identifier={repr(self.identifier)}, suffix={repr(self.suffix)}, separator='{self.separator}', dataset={repr(self.dataset)})"
 
     def __str__(self) -> str:
-        return self.separator.join([self.identifier.string, self.suffix.value])
+        entry_id = self.separator.join([self.identifier.string, self.suffix.value])
+        if self.dataset:
+            return f"{entry_id}{DATASET_SEPARATOR}{self.dataset}"
+        return entry_id
 
     def __eq__(self, other) -> bool:
         if other is None:
@@ -59,6 +74,7 @@ class EntryID(BaseModel):
                 self.identifier == other.identifier
                 and self.suffix == other.suffix
                 and self.separator == other.separator
+                and self.dataset == other.dataset
             )
 
         if isinstance(other, str):
@@ -68,6 +84,59 @@ class EntryID(BaseModel):
 
     def __hash__(self):
         return hash(str(self))
+
+
+def format_entry_id(value: Any, *, legacy: bool) -> Any:
+    """Render the identifier of an entry id in either the legacy or AlphaID form.
+
+    Entry ids are stored as the dumped `EntryID` model,
+    `{"identifier": "mp-aaaaaaft", "suffix": "GGA", "separator": "-"}`, but may
+    also be held as a string, `"mp-aaaaaaft-GGA"`, e.g. by entries which were
+    built in memory. Only the identifier is reformatted, the suffix and
+    separator are kept as they are.
+
+    Args:
+        value: The entry id, in either of its forms.
+        legacy: See `emmet.core.types.typing.format_identifier`.
+
+    Returns:
+        The same kind of value as `value`. A dict is copied, not modified.
+        Values of any other kind are returned unchanged.
+    """
+    if isinstance(value, dict):
+        if not value.get("identifier"):
+            return value
+        return {**value, "identifier": format_identifier(value["identifier"], legacy)}
+    if isinstance(value, str):
+        return format_compound_identifier(value, legacy)
+    return value
+
+
+EntryIDType = Annotated[EntryID, IdDisplayFormat(format_entry_id)]
+"""An `EntryID`, which documents hold as `{identifier, suffix, separator, dataset}`."""
+
+
+class TypedCEDataDict(TypedDict):
+    oxide_type: NotRequired[str | None]
+    aspherical: NotRequired[bool | None]
+    last_updated: NotRequired[str | None]
+    task_id: NotRequired[TaskIdentifierType | None]
+    material_id: NotRequired[MaterialIdentifierType | None]
+    # Element keys become str, so pymatgen's Entry.as_dict can dump them
+    oxidation_states: NotRequired[
+        dict[Annotated[str, BeforeValidator(str)], float] | None
+    ]
+    license: NotRequired[str | None]
+    # `EntryType` value of the entry; see `emmet.core.entry_quality.entry_type_of`.
+    # The functional is in `parameters["run_type"]`.
+    run_type: NotRequired[str | None]
+
+
+class TypedCEParameterDict(TypedDict):
+    potcar_spec: NotRequired[list[PotcarSpec] | None]
+    run_type: NotRequired[str | None]
+    is_hubbard: NotRequired[bool | None]
+    hubbards: NotRequired[dict[str, float] | None]  # type: ignore[type-arg]
 
 
 # TypedEnergyAdjustmentDict = TypedDict(
@@ -99,37 +168,6 @@ class EntryID(BaseModel):
 #     },
 # )
 
-
-def format_entry_id(value: Any, *, legacy: bool) -> Any:
-    """Render the identifier of an entry id in either the legacy or AlphaID form.
-
-    Entry ids are stored as the dumped `EntryID` model,
-    `{"identifier": "mp-aaaaaaft", "suffix": "GGA", "separator": "-"}`, but may
-    also be held as a string, `"mp-aaaaaaft-GGA"`, e.g. by entries which were
-    built in memory. Only the identifier is reformatted, the suffix and
-    separator are kept as they are.
-
-    Args:
-        value: The entry id, in either of its forms.
-        legacy: See `emmet.core.types.typing.format_identifier`.
-
-    Returns:
-        The same kind of value as `value`. A dict is copied, not modified.
-        Values of any other kind are returned unchanged.
-    """
-    if isinstance(value, dict):
-        if not value.get("identifier"):
-            return value
-        return {**value, "identifier": format_identifier(value["identifier"], legacy)}
-    if isinstance(value, str):
-        return format_compound_identifier(value, legacy)
-    return value
-
-
-EntryIDType = Annotated[EntryID, IdDisplayFormat(format_entry_id)]
-"""An `EntryID`, which documents hold as `{identifier, suffix, separator}`."""
-
-
 # TypedTemperatureEnergyAdjustmentDict = TypedDict(
 #     "TypedTemperatureEnergyAdjustmentDict",
 #     {
@@ -145,27 +183,6 @@ EntryIDType = Annotated[EntryID, IdDisplayFormat(format_entry_id)]
 #         "description": str,
 #     },
 # )
-
-
-class TypedCEDataDict(TypedDict):
-    oxide_type: NotRequired[str | None]
-    aspherical: NotRequired[bool | None]
-    last_updated: NotRequired[str | None]
-    task_id: NotRequired[TaskIdentifierType | None]
-    material_id: NotRequired[MaterialIdentifierType | None]
-    # Element keys become str, so pymatgen's Entry.as_dict can dump them
-    oxidation_states: NotRequired[
-        dict[Annotated[str, BeforeValidator(str)], float] | None
-    ]
-    license: NotRequired[str | None]
-    run_type: NotRequired[str | None]
-
-
-class TypedCEParameterDict(TypedDict):
-    potcar_spec: NotRequired[list[PotcarSpec] | None]
-    run_type: NotRequired[str | None]
-    is_hubbard: NotRequired[bool | None]
-    hubbards: NotRequired[dict[str, float] | None]  # type: ignore[type-arg]
 
 
 # Used for running deserialization not dependent on
