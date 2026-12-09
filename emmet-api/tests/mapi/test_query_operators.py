@@ -81,6 +81,15 @@ def test_sort_query_fail():
         op.query(_sort_fields="volume,-density")
 
 
+def test_sort_query_rejects_unlisted_field():
+    op = SortQuery(fields=["band_gap"])
+    assert op.query(_sort_fields="-band_gap") == {"sort": {"band_gap": -1}}
+    with pytest.raises(HTTPException) as exc:
+        op.query(_sort_fields="-k_vrh")
+    assert exc.value.status_code == 400
+    assert "k_vrh" in exc.value.detail
+
+
 @pytest.fixture()
 def status_enum():
     class StatusEnum(Enum):
