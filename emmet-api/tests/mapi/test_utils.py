@@ -3,10 +3,12 @@ from enum import Enum
 
 import pytest
 from bson import ObjectId
+from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
 from emmet.api.resource.utils import generate_atlas_search_pipeline
 from emmet.api.utils import (
+    match_case,
     merge_atlas_queries,
     merge_queries,
     serialization_helper,
@@ -218,3 +220,14 @@ def test_generate_atlas_search_pipeline():
     empty_query = {"criteria": []}
     pipeline = generate_atlas_search_pipeline(empty_query)
     assert pipeline[0]["$search"]["exists"] == {"path": "_id"}
+
+
+def test_match_case():
+    allowed = ["GGA_GGA+U", "r2SCAN"]
+
+    assert match_case(["gga_gga+u", "R2SCAN"], allowed) == ["GGA_GGA+U", "r2SCAN"]
+
+    with pytest.raises(HTTPException) as exc:
+        match_case(["foo", "r2scan", "bar"], allowed)
+    assert exc.value.status_code == 422
+    assert exc.value.detail == "Unknown value(s): 'foo', 'bar'"

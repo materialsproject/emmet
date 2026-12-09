@@ -301,7 +301,10 @@ class IdFormatQuery(QueryOperator):
         # The store query is empty — this operator only affects response
         # serialization. The ``id_format`` value is threaded through the
         # returned ``STORE_PARAMS`` so ``post_process`` can read it back.
-        return {"criteria": {}, "id_format": id_format}
+        return {
+            "criteria": {},
+            "id_format": id_format.lower() if id_format else id_format,
+        }
 
     def post_process(self, docs: list[dict], query: dict) -> list[dict]:
         fmt = query.get("id_format")

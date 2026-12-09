@@ -1,4 +1,4 @@
-from emmet.core.molecules.summary import MoleculeSummaryDoc
+from emmet.core.molecules.summary import HasProps, MoleculeSummaryDoc
 
 from emmet.api.query_operator import (
     IdFormatQuery,
@@ -40,7 +40,7 @@ def summary_resource(summary_store):
             FormulaQuery(),
             ChemsysQuery(),
             CompositionElementsQuery(),
-            HasPropsQuery(),
+            HasPropsQuery(HasProps),
             ChargeSpinQuery(),
             StringRepQuery(),
             HashQuery(),

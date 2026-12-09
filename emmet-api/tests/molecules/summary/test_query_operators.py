@@ -1,4 +1,7 @@
+from emmet.api.resource.utils import CollectionWithKey
+from emmet.api.routes.materials.summary.query_operators import HasPropsQuery
 from emmet.api.routes.molecules.summary.query_operators import MPculeIDsSearchQuery
+from emmet.api.routes.molecules.summary.resources import summary_resource
 
 
 def test_mpcules_ids_query():
@@ -28,3 +31,10 @@ def test_mpcules_ids_query():
     ]
 
     assert op.post_process(docs, {**query, "properties": ["molecule_id"]})[0] == docs[0]
+
+
+def test_has_props_query(mock_database):
+    resource = summary_resource(CollectionWithKey(mock_database["summary"]))
+    (op,) = [o for o in resource.query_operators if isinstance(o, HasPropsQuery)]
+
+    assert op.query(has_props="Orbitals") == {"criteria": {"has_props.orbitals": True}}

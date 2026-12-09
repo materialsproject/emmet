@@ -1,4 +1,6 @@
+import pytest
 from emmet.core.io.pymatgen import Ordering
+from fastapi import HTTPException
 
 from emmet.api.routes.materials.summary.query_operators import (
     HasPropsQuery,
@@ -16,6 +18,13 @@ def test_has_props_query():
     assert op.query(has_props="electronic_structure, thermo") == {
         "criteria": {"has_props.electronic_structure": True, "has_props.thermo": True}
     }
+    assert op.query(has_props="Electronic_Structure, THERMO") == {
+        "criteria": {"has_props.electronic_structure": True, "has_props.thermo": True}
+    }
+
+    with pytest.raises(HTTPException) as exc:
+        op.query(has_props="orbitals")
+    assert exc.value.status_code == 422
 
 
 def test_material_ids_query():
