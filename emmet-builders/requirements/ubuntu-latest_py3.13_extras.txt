@@ -48,7 +48,7 @@ emmet-core[all]==0.88.1
     # via emmet-builders (pyproject.toml)
 execnet==2.1.2
     # via pytest-xdist
-filelock==4.2.9
+filelock==4.3.0
     # via
     #   python-discovery
     #   virtualenv
