@@ -22,7 +22,7 @@ from emmet.core.io.pymatgen import (
 )
 from emmet.core.math import Matrix3D, Vector3D
 from emmet.core.settings import EmmetSettings
-from emmet.core.types.enums import ValueEnum
+from emmet.core.types.enums import IgnoreCaseEnum
 from emmet.core.types.pymatgen_types.structure_adapter import StructureType
 from emmet.core.vasp.calc_types import RunType
 
@@ -36,7 +36,7 @@ BAND_GAP_TOL = 1e-4
 SETTINGS = EmmetSettings()  # type: ignore[call-arg]
 
 
-class BSPathType(ValueEnum):
+class BSPathType(IgnoreCaseEnum):
     """Define path conventions used in pymatgen."""
 
     setyawan_curtarolo = "setyawan_curtarolo"

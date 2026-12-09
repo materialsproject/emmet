@@ -23,7 +23,7 @@ from emmet.core.io.pymatgen import (
 from emmet.core.material import PropertyOrigin
 from emmet.core.material_property import PropertyDoc
 from emmet.core.settings import EmmetSettings
-from emmet.core.types.enums import ValueEnum
+from emmet.core.types.enums import IgnoreCaseEnum
 from emmet.core.types.pymatgen_types.bandstructure_symm_line_adapter import (
     TypedBandDict,
 )
@@ -46,7 +46,7 @@ OrderingType = Annotated[
 ]
 
 
-class DOSProjectionType(ValueEnum):
+class DOSProjectionType(IgnoreCaseEnum):
     total = "total"
     elemental = "elemental"
     orbital = "orbital"

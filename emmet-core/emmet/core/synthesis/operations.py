@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from emmet.core.types.enums import ValueEnum
+from emmet.core.types.enums import IgnoreCaseEnum
 
 
 class Value(BaseModel):
@@ -25,7 +25,7 @@ class Conditions(BaseModel):
     )
 
 
-class OperationTypeEnum(str, ValueEnum):
+class OperationTypeEnum(str, IgnoreCaseEnum):
     starting = "StartingSynthesis"
     mixing = "MixingOperation"
     shaping = "ShapingOperation"

@@ -1,9 +1,18 @@
 from pathlib import Path
+
+import pytest
 from monty.serialization import dumpfn
 
+from emmet.core.band_theory import BSPathType
+from emmet.core.electronic_structure import DOSProjectionType
+from emmet.core.grain_boundary import GBTypeEnum
+from emmet.core.synthesis.core import SynthesisTypeEnum
+from emmet.core.synthesis.operations import OperationTypeEnum
 from emmet.core.types.enums import (
     DocEnum,
     ValueEnum,
+    XasEdge,
+    XasType,
 )
 
 
@@ -26,3 +35,24 @@ def test_doc_enum():
 
     assert str(TestEnum.A) == "A"
     assert TestEnum.B.__doc__ == "Might describe B"
+
+
+@pytest.mark.parametrize(
+    "enum",
+    [
+        BSPathType,
+        DOSProjectionType,
+        GBTypeEnum,
+        OperationTypeEnum,
+        SynthesisTypeEnum,
+        XasEdge,
+        XasType,
+    ],
+)
+def test_enum_ignores_case(enum):
+    for member in enum:
+        assert enum(member.value.upper()) is member
+        assert enum(member.value.lower()) is member
+
+    with pytest.raises(ValueError):
+        enum("not-a-member")

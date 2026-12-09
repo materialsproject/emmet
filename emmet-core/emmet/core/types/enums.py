@@ -210,7 +210,7 @@ class ThermoType(ValueEnum):
     UNKNOWN = "UNKNOWN"
 
 
-class XasEdge(ValueEnum):
+class XasEdge(IgnoreCaseEnum):
     """
     The interaction edge for XAS
     There are 2n-1 sub-components to each edge where
@@ -226,7 +226,7 @@ class XasEdge(ValueEnum):
     L2_3 = "L2,3"
 
 
-class XasType(ValueEnum):
+class XasType(IgnoreCaseEnum):
     """
     The type of XAS Spectrum
     XANES - Just the near-edge region
