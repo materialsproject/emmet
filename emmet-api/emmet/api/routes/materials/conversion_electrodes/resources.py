@@ -21,7 +21,7 @@ def conversion_electrodes_resource(conversion_electrodes_store):
             PaginationQuery(),
             SparseFieldsQuery(
                 ConversionElectrodeDoc,
-                default_fields=["battery_id", "last_updated"],
+                default_fields=["material_ids", "working_ion", "last_updated"],
             ),
             IdFormatQuery(model=ConversionElectrodeDoc),
         ],

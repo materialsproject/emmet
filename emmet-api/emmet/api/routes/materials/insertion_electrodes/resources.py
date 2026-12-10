@@ -45,7 +45,7 @@ def insertion_electrodes_resource(insertion_electrodes_store):
             PaginationQuery(),
             SparseFieldsQuery(
                 InsertionElectrodeDoc,
-                default_fields=["battery_id", "last_updated"],
+                default_fields=["material_ids", "working_ion", "last_updated"],
             ),
             SortQuery(fields=sort_fields, max_num=1),
             IdFormatQuery(model=InsertionElectrodeDoc),
