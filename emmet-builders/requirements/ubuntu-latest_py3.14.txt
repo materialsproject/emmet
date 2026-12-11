@@ -6,21 +6,21 @@
 #
 annotated-types==0.8.0
     # via pydantic
-ase==3.29.0
+ase==3.30.0
     # via pymatgen-analysis-diffusion
-bibtexparser==1.4.4
+bibtexparser==2.1.0
     # via pymatgen-core
-blake3==1.0.11
+blake3==1.0.12
     # via emmet-core
-certifi==2026.10.23
+certifi==2026.11.20
     # via requests
-charset-normalizer==3.5.2
+charset-normalizer==3.5.3
     # via requests
-cloudpickle==3.1.2
+cloudpickle==3.1.3
     # via joblib
 contourpy==1.4.0
     # via matplotlib
-custodian==2026.10.21
+custodian==2026.11.30
     # via emmet-core
 cycler==0.12.1
     # via matplotlib
@@ -28,19 +28,19 @@ dnspython==2.9.2
     # via
     #   email-validator
     #   pymongo
-email-validator==2.3.0
+email-validator==2.4.0
     # via pydantic
-emmet-core[all]==0.88.1
+emmet-core[all]==0.89.0rc0
     # via emmet-builders (pyproject.toml)
-fonttools==4.68.0
+fonttools==4.69.1
     # via matplotlib
 h5py==3.16.0
     # via phonopy
-idna==3.20
+idna==3.22
     # via
     #   email-validator
     #   requests
-imageio==2.38.1
+imageio==2.38.2
     # via scikit-image
 inflect==7.6.0
     # via emmet-core
@@ -60,7 +60,7 @@ lazy-loader==0.6
     # via scikit-image
 lobsterpy==0.6.1
     # via emmet-core
-lxml==6.1.3
+lxml==6.2.1
     # via pymatgen-core
 matplotlib==3.11.2
     # via
@@ -83,13 +83,13 @@ mp-pyrho==0.5.2
     # via pymatgen-analysis-defects
 mpmath==1.3.0
     # via sympy
-narwhals==2.28.0
+narwhals==2.31.0
     # via plotly
 networkx==3.7
     # via
     #   pymatgen-core
     #   scikit-image
-numpy==2.5.4
+numpy==2.5.5
     # via
     #   ase
     #   contourpy
@@ -116,7 +116,7 @@ optimade==1.5.0
     # via emmet-core
 orjson==3.13.0
     # via pymatgen-core
-packaging==26.3
+packaging==26.4
     # via
     #   lazy-loader
     #   matplotlib
@@ -125,21 +125,21 @@ packaging==26.3
     #   seekpath
 palettable==3.3.3
     # via pymatgen-core
-pandas==3.1.1
+pandas==3.1.2
     # via
     #   pymatgen-analysis-defects
     #   pymatgen-core
     #   seaborn
-phonopy==4.10.0
+phonopy==4.14.0
     # via emmet-core
-phonors==0.8.0
+phonors==0.9.0
     # via phonopy
 pillow==13.0.0
     # via
     #   imageio
     #   matplotlib
     #   scikit-image
-plotly==7.1.0
+plotly==7.2.0
     # via
     #   pymatgen-analysis-defects
     #   pymatgen-core
@@ -153,19 +153,21 @@ pybtex==0.26.1
     # via emmet-core
 pycodcif==3.0.1
     # via emmet-core
-pydantic[email]==2.14.3
+pydantic[email]==2.14.4
     # via
     #   emmet-core
     #   optimade
     #   pydantic-settings
     #   pymatgen-io-validation
-pydantic-core==2.50.4
+pydantic-core==2.50.5
     # via pydantic
-pydantic-settings==2.16.2
+pydantic-settings==2.16.4
     # via
     #   emmet-core
     #   optimade
     #   pymatgen-io-validation
+pylatexenc==2.11
+    # via bibtexparser
 pymatgen==2026.10.24
     # via
     #   emmet-builders (pyproject.toml)
@@ -179,7 +181,7 @@ pymatgen-analysis-defects==2026.10.24
     # via emmet-core
 pymatgen-analysis-diffusion==2026.9.23
     # via emmet-core
-pymatgen-core==2026.10.31
+pymatgen-core==2026.12.3
     # via
     #   emmet-core
     #   mp-pyrho
@@ -188,19 +190,17 @@ pymatgen-core==2026.10.31
     #   pymatgen-io-validation
 pymatgen-io-validation==0.1.4
     # via emmet-core
-pymongo==4.19.0
+pymongo==4.20.3
     # via emmet-core
 pyparsing==3.3.3
-    # via
-    #   bibtexparser
-    #   matplotlib
+    # via matplotlib
 python-dateutil==4.0.0
     # via
     #   matplotlib
     #   pandas
 python-dotenv==1.2.4
     # via pydantic-settings
-pyyaml==6.0.3
+pyyaml==6.0.4
     # via
     #   optimade
     #   phonopy
@@ -219,6 +219,7 @@ scikit-image==0.26.0
 scipy==1.18.1
     # via
     #   ase
+    #   phonopy
     #   pymatgen-analysis-defects
     #   pymatgen-core
     #   scikit-image
@@ -235,21 +236,20 @@ spglib==2.8.0
     #   pymatgen-core
     #   seekpath
     #   symfc
-symfc==1.8.0
+symfc==1.9.0
     # via phonopy
 sympy==1.14.0
     # via pymatgen-core
 tabulate==0.10.0
     # via pymatgen-core
-tifffile==2026.10.15
+tifffile==2026.11.26
     # via scikit-image
 tqdm==4.70.1
     # via pymatgen-core
-typeguard==4.6.0
+typeguard==4.7.0
     # via inflect
 typing-extensions==4.16.0
     # via
-    #   ase
     #   pydantic
     #   pydantic-core
     #   pydantic-settings
