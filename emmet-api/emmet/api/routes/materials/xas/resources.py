@@ -21,11 +21,9 @@ from emmet.api.routes.materials.xas.query_operators import (
 from emmet.core.xas import XASDoc, format_spectrum_id
 
 XAS_SORT_FIELDS = [
-    "material_id",
     "absorbing_element",
     "edge",
     "spectrum_type",
-    "spectrum_id",
 ]
 
 
@@ -51,6 +49,7 @@ def xas_resource(xas_store):
                     "spectrum_type",
                     "last_updated",
                 ],
+                deprecated_fields=["spectrum_id"],
             ),
             SortQuery(fields=XAS_SORT_FIELDS, max_num=1),
             # Inject the computed `spectrum_id` field into each row before

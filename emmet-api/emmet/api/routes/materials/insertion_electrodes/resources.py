@@ -11,6 +11,7 @@ from emmet.api.resource import ReadOnlyResource
 from emmet.api.routes.materials.insertion_electrodes.query_operators import (
     ElectrodeElementsQuery,
     ElectrodeFormulaQuery,
+    ElectrodeMaterialIDQuery,
     ElectrodesChemsysQuery,
     MultiBatteryIDQuery,
     WorkingIonQuery,
@@ -18,7 +19,6 @@ from emmet.api.routes.materials.insertion_electrodes.query_operators import (
 from emmet.core.electrode import InsertionElectrodeDoc
 
 sort_fields = [
-    "battery_id",
     "max_delta_volume",
     "average_voltage",
     "capacity_grav",
@@ -37,6 +37,7 @@ def insertion_electrodes_resource(insertion_electrodes_store):
         InsertionElectrodeDoc,
         query_operators=[
             MultiBatteryIDQuery(),
+            ElectrodeMaterialIDQuery(),
             ElectrodeFormulaQuery(),
             ElectrodesChemsysQuery(),
             WorkingIonQuery(),
@@ -45,7 +46,7 @@ def insertion_electrodes_resource(insertion_electrodes_store):
             PaginationQuery(),
             SparseFieldsQuery(
                 InsertionElectrodeDoc,
-                default_fields=["battery_id", "last_updated"],
+                default_fields=["material_ids", "working_ion", "last_updated"],
             ),
             SortQuery(fields=sort_fields, max_num=1),
             IdFormatQuery(model=InsertionElectrodeDoc),

@@ -24,7 +24,7 @@ def gb_resource(gb_store):
             GBStructureQuery(),
             PaginationQuery(),
             SparseFieldsQuery(
-                GrainBoundaryDoc, default_fields=["task_id", "last_updated"]
+                GrainBoundaryDoc, default_fields=["material_id", "last_updated"]
             ),
             IdFormatQuery(model=GrainBoundaryDoc),
         ],

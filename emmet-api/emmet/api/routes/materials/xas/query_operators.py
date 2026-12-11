@@ -1,13 +1,15 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 
 from fastapi import Query
 from emmet.core.io.pymatgen import Element
 
 from emmet.api.query_operator import QueryOperator
 from emmet.api.query_operator.identifier import CompoundIDQuery
-from emmet.api.utils import STORE_PARAMS
+from emmet.api.utils import STORE_PARAMS, match_case, split_csv
 from emmet.core.types.typing import CompoundIDType
 from emmet.core.xas import XasEdge, XasType, validate_xas_spectrum_id
 
@@ -23,22 +25,60 @@ _SPECTRUM_ID_COMPONENT_FIELDS: tuple[str, ...] = (
 )
 
 
+_EDGE_VALUES = ", ".join(e.value for e in XasEdge)
+_SPECTRUM_TYPE_VALUES = ", ".join(t.value for t in XasType)
+
+
+def _split_keeping_l2_3(value: str) -> list[str]:
+    """Split a comma-separated string, keeping the edge `L2,3` intact.
+
+    A `3` that follows a value ending in `L2` completes that value.
+    """
+    out: list[str] = []
+    for item in split_csv(value):
+        if item == "3" and out and out[-1].lower().endswith("l2"):
+            out[-1] = f"{out[-1]},3"
+        else:
+            out.append(item)
+    return out
+
+
 class XASQuery(QueryOperator):
     def query(
         self,
-        edge: XasEdge = Query(None, title="XAS Edge"),
-        spectrum_type: XasType = Query(None, title="Spectrum Type"),
-        absorbing_element: Element = Query(None, title="Absorbing Element"),
+        edge: str | None = Query(
+            None,
+            title="XAS Edge",
+            description="Comma-separated list of absorption edges to query on. "
+            f"Allowed values: {_EDGE_VALUES}.",
+        ),
+        spectrum_type: str | None = Query(
+            None,
+            title="Spectrum Type",
+            description="Comma-separated list of spectrum types to query on. "
+            f"Allowed values: {_SPECTRUM_TYPE_VALUES}.",
+        ),
+        absorbing_element: str | None = Query(
+            None,
+            title="Absorbing Element",
+            description="Comma-separated list of absorbing element symbols to query on.",
+        ),
     ) -> STORE_PARAMS:
         """
         Query parameters unique to XAS
         """
-        query = {
-            "edge": edge.value if edge else None,
-            "absorbing_element": str(absorbing_element) if absorbing_element else None,
-            "spectrum_type": str(spectrum_type.value) if spectrum_type else None,
+        parsed = {
+            "edge": (edge, _split_keeping_l2_3, XasEdge),
+            "spectrum_type": (spectrum_type, split_csv, XasType),
+            "absorbing_element": (absorbing_element, split_csv, Element),
         }
-        query = {k: v for k, v in query.items() if v}
+        query = {
+            field: {
+                "$in": sorted(set(match_case(split(value), [m.value for m in allowed])))
+            }
+            for field, (value, split, allowed) in parsed.items()
+            if value
+        }
 
         return {"criteria": query} if len(query) > 0 else {}
 
@@ -51,11 +91,21 @@ class XASIDQuery(CompoundIDQuery):
 
     field_name: str = "spectrum_id"
     identifier_fields: tuple[str, ...] = _SPECTRUM_ID_COMPONENT_FIELDS
+    replacement: str = "`task_ids`, `spectrum_type`, `absorbing_element` and `edge`"
+    pre_processor: Callable[[str], list[str]] = dataclass_field(
+        default=_split_keeping_l2_3
+    )
 
     @staticmethod
     def validate_identifer(idx: str) -> CompoundIDType:
         """Validate an XAS spectrum ID string."""
         return validate_xas_spectrum_id(idx, as_components=True)
+
+
+SPECTRUM_ID_DEPRECATION = (
+    "The `spectrum_id` field is planned for deprecation in a future release. "
+    "Use the `task_id`, `spectrum_type`, `absorbing_element` and `edge` fields instead."
+)
 
 
 class SpectrumIdSynthesisQuery(QueryOperator):
@@ -89,6 +139,9 @@ class SpectrumIdSynthesisQuery(QueryOperator):
     def query(self) -> STORE_PARAMS:
         # Synthesis-only operator: no query parameters, no DB criteria.
         return {"criteria": {}}
+
+    def meta(self) -> dict:
+        return {"warnings": [SPECTRUM_ID_DEPRECATION]}
 
     def post_process(self, docs: list[dict], query: dict) -> list[dict]:
         for doc in docs:

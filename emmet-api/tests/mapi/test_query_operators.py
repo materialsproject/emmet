@@ -57,6 +57,48 @@ def test_sparse_query_functionality():
     assert op.query() == {"properties": ["name", "age", "weight", "last_updated"]}
 
 
+class Address(BaseModel):
+    city: str | None = None
+
+
+class Resident(BaseModel):
+    name: str
+    address: Address | None = None
+    height: float | None = Field(None, alias="height_cm")
+
+
+def _fields(op: SparseFieldsQuery, fields: str) -> dict:
+    return op.query(_fields=fields, _all_fields=False)
+
+
+def test_sparse_query_accepts_known_dotted_and_aliased_names():
+    op = SparseFieldsQuery(model=Resident)
+    assert _fields(op, "name, address.city") == {"properties": ["name", "address.city"]}
+    assert _fields(op, "height_cm") == {"properties": ["height_cm"]}
+
+
+def test_sparse_query_rejects_unknown_names():
+    op = SparseFieldsQuery(model=Resident)
+    with pytest.raises(HTTPException) as exc:
+        _fields(op, "name,nmae,addres.city")
+    assert exc.value.status_code == 422
+    assert "'nmae'" in exc.value.detail
+    assert "'addres.city'" in exc.value.detail
+    assert "'name'" not in exc.value.detail
+
+
+def test_sparse_query_rejects_unknown_default_fields():
+    with pytest.raises(ValueError, match="nmae"):
+        SparseFieldsQuery(model=Resident, default_fields=["name", "nmae"])
+
+
+def test_sparse_query_accepts_deprecated_fields():
+    op = SparseFieldsQuery(model=Resident, deprecated_fields=["resident_id"])
+    assert _fields(op, "name,resident_id") == {"properties": ["name", "resident_id"]}
+    with pytest.raises(HTTPException):
+        _fields(SparseFieldsQuery(model=Resident), "resident_id")
+
+
 def test_numeric_query_functionality():
     op = NumericQuery(model=Owner)
 

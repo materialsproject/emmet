@@ -13,7 +13,7 @@ def charge_density_resource(s3_store):
             ChgcarTaskIDQuery(),
             PaginationQuery(),
             SparseFieldsQuery(
-                VolumetricDataDoc, default_fields=["task_id", "last_updated", "fs_id"]
+                VolumetricDataDoc, default_fields=["task_id", "last_updated"]
             ),
         ],
         header_processor=GlobalHeaderProcessor(),
@@ -42,7 +42,7 @@ def charge_density_url_resource(s3_store):
         query_operators=[
             PaginationQuery(),
             SparseFieldsQuery(
-                VolumetricDataDoc, default_fields=["task_id", "last_updated", "fs_id"]
+                VolumetricDataDoc, default_fields=["task_id", "last_updated"]
             ),
         ],
         tags=["Materials Charge Density"],
