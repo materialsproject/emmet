@@ -155,7 +155,8 @@ tags_meta = [
             Note that x-ray absorption spectroscopy data has not been calculated for all materials in the Materials \
             Project database. See the `XASDoc` schema for a full list of fields returned by this route. \
             The `spectrum_ids` query parameter and the `spectrum_id` field are planned for deprecation \
-            in a future release; use `task_ids`, `spectrum_type`, `absorbing_element` and `edge` instead.",
+            in a future release. Query with `task_ids`, `spectrum_type`, `absorbing_element` and `edge`, \
+            and use the `task_id`, `spectrum_type`, `absorbing_element` and `edge` fields instead.",
     },
     {
         "name": "Materials Grain Boundaries",

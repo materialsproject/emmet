@@ -103,8 +103,8 @@ class XASIDQuery(CompoundIDQuery):
 
 
 SPECTRUM_ID_DEPRECATION = (
-    "`spectrum_id` is planned for deprecation in a future release. Use `task_id`, "
-    "`spectrum_type`, `absorbing_element` and `edge` instead."
+    "The `spectrum_id` field is planned for deprecation in a future release. "
+    "Use the `task_id`, `spectrum_type`, `absorbing_element` and `edge` fields instead."
 )
 
 
