@@ -49,6 +49,7 @@ def xas_resource(xas_store):
                     "spectrum_type",
                     "last_updated",
                 ],
+                deprecated_fields=["spectrum_id"],
             ),
             SortQuery(fields=XAS_SORT_FIELDS, max_num=1),
             # Inject the computed `spectrum_id` field into each row before

@@ -58,6 +58,12 @@ class XASIDQuery(CompoundIDQuery):
         return validate_xas_spectrum_id(idx, as_components=True)
 
 
+SPECTRUM_ID_DEPRECATION = (
+    "`spectrum_id` is planned for deprecation in a future release. Use `task_id`, "
+    "`spectrum_type`, `absorbing_element` and `edge` instead."
+)
+
+
 class SpectrumIdSynthesisQuery(QueryOperator):
     """Inject the computed ``spectrum_id`` field into each XAS response doc.
 
@@ -89,6 +95,9 @@ class SpectrumIdSynthesisQuery(QueryOperator):
     def query(self) -> STORE_PARAMS:
         # Synthesis-only operator: no query parameters, no DB criteria.
         return {"criteria": {}}
+
+    def meta(self) -> dict:
+        return {"warnings": [SPECTRUM_ID_DEPRECATION]}
 
     def post_process(self, docs: list[dict], query: dict) -> list[dict]:
         for doc in docs:
