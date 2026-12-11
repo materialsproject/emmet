@@ -85,6 +85,10 @@ class XASIDQuery(CompoundIDQuery):
 
     field_name: str = "spectrum_id"
     identifier_fields: tuple[str, ...] = _SPECTRUM_ID_COMPONENT_FIELDS
+    replacement: str = "`task_ids`, `spectrum_type`, `absorbing_element` and `edge`"
+
+    def split_identifiers(self, value: str) -> list[str]:
+        return [v for v in _split_keeping_l2_3(value) if v]
 
     @staticmethod
     def validate_identifer(idx: str) -> CompoundIDType:

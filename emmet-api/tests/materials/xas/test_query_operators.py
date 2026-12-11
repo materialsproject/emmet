@@ -142,3 +142,50 @@ async def test_xas_spectrum_id_is_returned_with_deprecation_warning(mock_databas
 
     res = client.get("/xas/", params={"_sort_fields": "spectrum_id"})
     assert res.status_code == 400
+
+
+def test_xas_id_query_keeps_l2_3_edge_intact():
+    op = XASIDQuery()
+
+    assert op.query(spectrum_ids="mp-149-XANES-Fe-L2,3")["criteria"] == {
+        "task_id": {"$in": ["aaaaaaft"]},
+        "spectrum_type": {"$in": ["XANES"]},
+        "absorbing_element": {"$in": ["Fe"]},
+        "edge": {"$in": ["L2,3"]},
+    }
+    assert op.query(spectrum_ids="mp-149-XANES-Fe-L2,3, mp-13-EXAFS-Cu-K")["criteria"][
+        "edge"
+    ] == {"$in": ["K", "L2,3"]}
+
+
+def test_xas_id_query_does_not_merge_separate_edges():
+    criteria = XASIDQuery().query(spectrum_ids="mp-149-XANES-Fe-L2, mp-13-XANES-Fe-L3")[
+        "criteria"
+    ]
+    assert criteria["edge"] == {"$in": ["L2", "L3"]}
+
+
+@pytest.mark.asyncio
+async def test_xas_spectrum_ids_endpoint(mock_database):
+    collection = mock_database["xas"]
+    await collection.insert_one(
+        {
+            "task_id": "aaaaaaft",
+            "spectrum_type": "XANES",
+            "absorbing_element": "Fe",
+            "edge": "L2,3",
+        }
+    )
+    app = FastAPI()
+    app.include_router(xas_resource(CollectionWithKey(collection, "task_id")).router)
+    client = TestClient(app)
+
+    res = client.get("/xas/", params={"spectrum_ids": "mp-149-XANES-Fe-L2,3"})
+    assert res.status_code == 200, res.text
+    assert [d["edge"] for d in res.json()["data"]] == ["L2,3"]
+
+    res = client.get(
+        "/xas/", params={"spectrum_ids": "mp-149-XANES-Fe-L2,3, mp-149-XRD-Fe-K"}
+    )
+    assert res.status_code == 400
+    assert "mp-149-XRD-Fe-K" in res.json()["detail"]

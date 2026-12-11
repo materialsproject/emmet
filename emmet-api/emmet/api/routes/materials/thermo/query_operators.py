@@ -39,6 +39,7 @@ class MultiThermoIDQuery(CompoundIDQuery):
 
     field_name: str = "thermo_id"
     identifier_fields: tuple[str, ...] = ("material_id", "thermo_type")
+    replacement: str = "`material_ids` and `thermo_types`"
 
     @staticmethod
     def validate_identifer(idx: str) -> CompoundIDType:

@@ -142,6 +142,7 @@ class MultiBatteryIDQuery(CompoundIDQuery):
 
     field_name: str = "battery_id"
     identifier_fields: tuple[str, ...] = ("material_ids", "working_ion")
+    replacement: str = "`material_ids` and `working_ion`"
 
     @staticmethod
     def validate_identifer(idx: str) -> CompoundIDType:
