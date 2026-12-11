@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 
 from fastapi import Query
 from emmet.core.io.pymatgen import Element
@@ -86,9 +88,9 @@ class XASIDQuery(CompoundIDQuery):
     field_name: str = "spectrum_id"
     identifier_fields: tuple[str, ...] = _SPECTRUM_ID_COMPONENT_FIELDS
     replacement: str = "`task_ids`, `spectrum_type`, `absorbing_element` and `edge`"
-
-    def split_identifiers(self, value: str) -> list[str]:
-        return [v for v in _split_keeping_l2_3(value) if v]
+    pre_processor: Callable[[str], list[str]] = dataclass_field(
+        default=_split_keeping_l2_3
+    )
 
     @staticmethod
     def validate_identifer(idx: str) -> CompoundIDType:

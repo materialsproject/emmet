@@ -59,3 +59,19 @@ def test_compound_id_query_names_invalid_ids_in_400(op, bad, good):
     assert repr(bad) in exc.value.detail
     assert repr(good) not in exc.value.detail
     assert op.field_name in exc.value.detail
+
+
+@pytest.mark.parametrize(
+    "op, idx",
+    [
+        (MultiBatteryIDQuery(), "mp-149_Li"),
+        (MultiThermoIDQuery(), "mp-149_GGA"),
+        (XASIDQuery(), "mp-149-XANES-Fe-K"),
+    ],
+)
+def test_compound_id_query_ignores_empty_values(op, idx):
+    param = f"{op.field_name}s"
+    expected = op.query(**{param: idx})
+    assert expected["criteria"]
+    assert op.query(**{param: f"{idx},, ,"}) == expected
+    assert op.query(**{param: " , "}) == {"criteria": {}}
