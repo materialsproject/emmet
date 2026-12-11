@@ -25,6 +25,10 @@ _SPECTRUM_ID_COMPONENT_FIELDS: tuple[str, ...] = (
 )
 
 
+_EDGE_VALUES = ", ".join(e.value for e in XasEdge)
+_SPECTRUM_TYPE_VALUES = ", ".join(t.value for t in XasType)
+
+
 def _split_keeping_l2_3(value: str) -> list[str]:
     """Split a comma-separated string, keeping the edge `L2,3` intact.
 
@@ -46,13 +50,13 @@ class XASQuery(QueryOperator):
             None,
             title="XAS Edge",
             description="Comma-separated list of absorption edges to query on. "
-            f"Allowed values: {', '.join(e.value for e in XasEdge)}.",
+            f"Allowed values: {_EDGE_VALUES}.",
         ),
         spectrum_type: str | None = Query(
             None,
             title="Spectrum Type",
             description="Comma-separated list of spectrum types to query on. "
-            f"Allowed values: {', '.join(t.value for t in XasType)}.",
+            f"Allowed values: {_SPECTRUM_TYPE_VALUES}.",
         ),
         absorbing_element: str | None = Query(
             None,
