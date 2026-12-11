@@ -21,11 +21,9 @@ from emmet.api.routes.materials.xas.query_operators import (
 from emmet.core.xas import XASDoc, format_spectrum_id
 
 XAS_SORT_FIELDS = [
-    "material_id",
     "absorbing_element",
     "edge",
     "spectrum_type",
-    "spectrum_id",
 ]
 
 

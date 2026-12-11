@@ -23,7 +23,7 @@ def surface_props_resource(surface_prop_store):
             NumericQuery(model=SurfacePropDoc),
             ReconstructedQuery(),
             PaginationQuery(),
-            SparseFieldsQuery(SurfacePropDoc, default_fields=["task_id"]),
+            SparseFieldsQuery(SurfacePropDoc, default_fields=["material_id"]),
             IdFormatQuery(model=SurfacePropDoc),
         ],
         header_processor=GlobalHeaderProcessor(),

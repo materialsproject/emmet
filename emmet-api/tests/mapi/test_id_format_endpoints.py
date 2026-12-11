@@ -335,6 +335,32 @@ async def test_electrode_default_fields(mock_database, resource, model, name):
 
 
 @pytest.mark.asyncio
+async def test_thermo_default_fields(mock_database):
+    collection = mock_database["thermo"]
+    await collection.insert_one(
+        {
+            **_DEFAULT_CRITERIA,
+            **_stored(
+                ThermoDoc,
+                material_id="mp-aaaaaaft",
+                thermo_type="GGA_GGA+U",
+                last_updated="2024-11-21 21:25:11.212435+00:00",
+            ),
+        }
+    )
+    client = _client(thermo_resource(CollectionWithKey(collection, "thermo_id")))
+    res = client.get("/thermo/", params={"id_format": "legacy"})
+    assert res.status_code == 200, res.text
+    assert res.json()["data"] == [
+        {
+            "material_id": "mp-149",
+            "thermo_type": "GGA_GGA+U",
+            "last_updated": "2024-11-21 21:25:11.212435+00:00",
+        }
+    ]
+
+
+@pytest.mark.asyncio
 async def test_thermo_entries(mock_database):
     collection = mock_database["thermo"]
     await collection.insert_one(

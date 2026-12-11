@@ -18,7 +18,6 @@ from emmet.api.routes.materials.insertion_electrodes.query_operators import (
 from emmet.core.electrode import InsertionElectrodeDoc
 
 sort_fields = [
-    "battery_id",
     "max_delta_volume",
     "average_voltage",
     "capacity_grav",
