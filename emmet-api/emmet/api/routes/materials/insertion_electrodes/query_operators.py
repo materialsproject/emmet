@@ -5,7 +5,7 @@ from emmet.core.io.pymatgen import Element
 from emmet.api.query_operator import QueryOperator
 from emmet.api.query_operator.identifier import CompoundIDQuery
 
-from emmet.api.query_operator import InQuery
+from emmet.api.query_operator import InQuery, MultiMaterialIDQuery
 from emmet.api.routes.materials.insertion_electrodes.utils import (
     electrodes_chemsys_to_criteria,
     electrodes_formula_to_criteria,
@@ -123,6 +123,15 @@ class WorkingIonQuery(InQuery):
         ),
     ) -> STORE_PARAMS:
         return self._prepare_query(working_ion)
+
+
+@dataclass
+class ElectrodeMaterialIDQuery(MultiMaterialIDQuery):
+    """
+    Generate a query for electrodes that contain any of the given material_ids
+    """
+
+    field_name: str = "material_ids"
 
 
 @dataclass

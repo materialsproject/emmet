@@ -11,6 +11,7 @@ from emmet.api.resource import ReadOnlyResource
 from emmet.api.routes.materials.insertion_electrodes.query_operators import (
     ElectrodeElementsQuery,
     ElectrodeFormulaQuery,
+    ElectrodeMaterialIDQuery,
     ElectrodesChemsysQuery,
     MultiBatteryIDQuery,
     WorkingIonQuery,
@@ -36,6 +37,7 @@ def insertion_electrodes_resource(insertion_electrodes_store):
         InsertionElectrodeDoc,
         query_operators=[
             MultiBatteryIDQuery(),
+            ElectrodeMaterialIDQuery(),
             ElectrodeFormulaQuery(),
             ElectrodesChemsysQuery(),
             WorkingIonQuery(),

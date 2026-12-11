@@ -4,6 +4,7 @@ from emmet.api.query_operator import IdFormatQuery, PaginationQuery, SparseField
 from emmet.api.query_operator.dynamic import NumericQuery
 from emmet.api.resource import ReadOnlyResource
 from emmet.api.routes.materials.insertion_electrodes.query_operators import (
+    ElectrodeMaterialIDQuery,
     MultiBatteryIDQuery,
     WorkingIonQuery,
 )
@@ -16,6 +17,7 @@ def conversion_electrodes_resource(conversion_electrodes_store):
         ConversionElectrodeDoc,
         query_operators=[
             MultiBatteryIDQuery(),
+            ElectrodeMaterialIDQuery(),
             WorkingIonQuery(),
             NumericQuery(model=ConversionElectrodeDoc),
             PaginationQuery(),
