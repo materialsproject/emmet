@@ -30,7 +30,7 @@ dnspython==2.9.2
     #   pymongo
 email-validator==2.4.0
     # via pydantic
-emmet-core[all]==0.89.0rc0
+emmet-core[all]==0.88.4rc0
     # via emmet-builders (pyproject.toml)
 fonttools==4.69.1
     # via matplotlib
