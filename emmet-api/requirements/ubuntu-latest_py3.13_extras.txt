@@ -59,7 +59,7 @@ distlib==0.4.5
     # via virtualenv
 dnspython==2.9.2
     # via pymongo
-emmet-core==0.88.3
+emmet-core==0.88.4rc0
     # via emmet-api (pyproject.toml)
 envier==0.6.1
     # via ddtrace
