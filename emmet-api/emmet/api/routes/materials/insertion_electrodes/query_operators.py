@@ -5,7 +5,7 @@ from emmet.core.io.pymatgen import Element
 from emmet.api.query_operator import QueryOperator
 from emmet.api.query_operator.identifier import CompoundIDQuery
 
-from emmet.api.query_operator import InQuery
+from emmet.api.query_operator import InQuery, MultiMaterialIDQuery
 from emmet.api.routes.materials.insertion_electrodes.utils import (
     electrodes_chemsys_to_criteria,
     electrodes_formula_to_criteria,
@@ -126,6 +126,15 @@ class WorkingIonQuery(InQuery):
 
 
 @dataclass
+class ElectrodeMaterialIDQuery(MultiMaterialIDQuery):
+    """
+    Generate a query for electrodes that contain any of the given material_ids
+    """
+
+    field_name: str = "material_ids"
+
+
+@dataclass
 class MultiBatteryIDQuery(CompoundIDQuery):
     """
     Generate a query for different root-level battery_id values
@@ -133,6 +142,7 @@ class MultiBatteryIDQuery(CompoundIDQuery):
 
     field_name: str = "battery_id"
     identifier_fields: tuple[str, ...] = ("material_ids", "working_ion")
+    replacement: str = "`material_ids` and `working_ion`"
 
     @staticmethod
     def validate_identifer(idx: str) -> CompoundIDType:

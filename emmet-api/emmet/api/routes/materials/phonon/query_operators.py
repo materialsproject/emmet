@@ -7,8 +7,13 @@ from functools import partial
 from fastapi import Query
 
 from emmet.api.query_operator import BoolQuery, InQuery, QueryOperator
-from emmet.api.utils import STORE_PARAMS, process_identifiers, split_csv
-from emmet.core.phonon import NoNacReason, PheasyFitRoute, PhononStabilityClass
+from emmet.api.utils import STORE_PARAMS, match_case, process_identifiers, split_csv
+from emmet.core.phonon import (
+    NoNacReason,
+    PheasyFitRoute,
+    PhononMethod,
+    PhononStabilityClass,
+)
 from emmet.core.types.enums import ValueEnum
 
 
@@ -43,8 +48,9 @@ class PhononMethodQuery(QueryOperator):
         ),
     ) -> STORE_PARAMS:
         crit = {}
-        if phonon_method in {"dfpt", "phonopy", "pheasy"}:
-            crit = {"phonon_method": phonon_method}
+        if phonon_method:
+            allowed = [m.value for m in PhononMethod]
+            crit = {"phonon_method": match_case([phonon_method], allowed)[0]}
 
         return {"criteria": crit}
 
@@ -55,7 +61,7 @@ _NO_NAC_REASONS = ", ".join(r.value for r in NoNacReason)
 
 
 def _parse_enum_values(enum_cls: type[ValueEnum], values: str) -> list[str]:
-    return [enum_cls(v).value for v in split_csv(values)]
+    return match_case(split_csv(values), [m.value for m in enum_cls])
 
 
 @dataclass

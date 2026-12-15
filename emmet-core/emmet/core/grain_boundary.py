@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel, Field
 from emmet.core.io.pymatgen import Structure
 
-from emmet.core.types.enums import ValueEnum
+from emmet.core.types.enums import IgnoreCaseEnum
 from emmet.core.types.pymatgen_types.grain_boundary_adapter import GrainBoundaryType
 from emmet.core.types.pymatgen_types.structure_adapter import StructureType
 from emmet.core.types.typing import DateTimeType, MaterialIdentifierType
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from typing import Any, Self
 
 
-class GBTypeEnum(ValueEnum):
+class GBTypeEnum(IgnoreCaseEnum):
     """
     Grain boundary types
     """

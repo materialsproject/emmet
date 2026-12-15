@@ -7,10 +7,23 @@ from emmet.api.routes.materials.phonon.query_operators import (
     HasNacQuery,
     NoNacReasonQuery,
     PheasyFitRouteQuery,
+    PhononMethodQuery,
     PhononStabilityClassQuery,
     PhononVersionQuery,
 )
 from emmet.core.phonon import PhononBSDOSTask
+
+
+def test_phonon_method_query():
+    op = PhononMethodQuery()
+
+    assert op.query(phonon_method="pheasy") == {"criteria": {"phonon_method": "pheasy"}}
+    assert op.query(phonon_method="PHEASY") == {"criteria": {"phonon_method": "pheasy"}}
+    assert op.query(phonon_method=None) == {"criteria": {}}
+
+    with pytest.raises(HTTPException) as exc:
+        op.query(phonon_method="foo")
+    assert exc.value.status_code == 422
 
 
 def test_phonon_stability_class_query():
@@ -21,7 +34,7 @@ def test_phonon_stability_class_query():
     assert op.query(phonon_stability_class="real_frequencies") == {
         "criteria": {"phonon_stability_class": {"$in": ["real_frequencies"]}}
     }
-    assert op.query(phonon_stability_class="real_frequencies, gamma_artifact") == {
+    assert op.query(phonon_stability_class="REAL_FREQUENCIES, Gamma_Artifact") == {
         "criteria": {
             "phonon_stability_class": {"$in": ["real_frequencies", "gamma_artifact"]}
         }
@@ -30,7 +43,7 @@ def test_phonon_stability_class_query():
     for bad in ("invalid", "   ", "real_frequencies,"):
         with pytest.raises(HTTPException) as exc_info:
             op.query(phonon_stability_class=bad)
-        assert exc_info.value.status_code == 400
+        assert exc_info.value.status_code == 422
 
 
 def test_enlarged_supercell_query():
@@ -73,14 +86,14 @@ def test_pheasy_fit_route_query():
     assert op.query(pheasy_fit_route="ASR + BH(dipole) + H(dipole)") == {
         "criteria": {"pheasy_fit_route": {"$in": ["ASR + BH(dipole) + H(dipole)"]}}
     }
-    assert op.query(pheasy_fit_route="ASR, ASR + BH + H") == {
+    assert op.query(pheasy_fit_route="asr, asr + bh + h") == {
         "criteria": {"pheasy_fit_route": {"$in": ["ASR", "ASR + BH + H"]}}
     }
 
     for bad in ("invalid", "   ", "ASR,"):
         with pytest.raises(HTTPException) as exc_info:
             op.query(pheasy_fit_route=bad)
-        assert exc_info.value.status_code == 400
+        assert exc_info.value.status_code == 422
 
 
 def test_has_nac_query():
@@ -99,7 +112,7 @@ def test_no_nac_reason_query():
     assert op.query(no_nac_reason="no_dielectric_run") == {
         "criteria": {"no_nac_reason": {"$in": ["no_dielectric_run"]}}
     }
-    assert op.query(no_nac_reason="no_dielectric_run, identity_dielectric_tensor") == {
+    assert op.query(no_nac_reason="NO_DIELECTRIC_RUN, Identity_Dielectric_Tensor") == {
         "criteria": {
             "no_nac_reason": {
                 "$in": ["no_dielectric_run", "identity_dielectric_tensor"]
@@ -110,7 +123,7 @@ def test_no_nac_reason_query():
     for bad in ("invalid", "   ", "no_dielectric_run,"):
         with pytest.raises(HTTPException) as exc_info:
             op.query(no_nac_reason=bad)
-        assert exc_info.value.status_code == 400
+        assert exc_info.value.status_code == 422
 
 
 def test_phonon_version_query():

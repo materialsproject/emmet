@@ -2,6 +2,7 @@ import os
 
 import pytest
 from emmet.core.io.pymatgen import Structure
+from fastapi import HTTPException
 
 from emmet.api.core.settings import MAPISettings
 from emmet.api.query_operator import DeprecationQuery, MultiMaterialIDQuery
@@ -115,6 +116,9 @@ def test_symmetry_query():
     assert op.query(spacegroup_symbol="P6_3/mmc") == {
         "criteria": {"symmetry.number": 194}
     }
+    assert op.query(crystal_system="hexagonal", spacegroup_symbol="p6_3/MMC") == {
+        "criteria": {"symmetry.crystal_system": "Hexagonal", "symmetry.number": 194}
+    }
     assert op.query(spacegroup_number=194) == {"criteria": {"symmetry.number": 194}}
 
     for aux_query in [
@@ -142,8 +146,10 @@ def test_symmetry_query():
         "criteria": {"symmetry.number": {"$in": [221, 229]}}
     }
 
-    with pytest.raises(ValueError, match="Unknown space group symbol.*apple, pear"):
+    with pytest.raises(HTTPException) as exc:
         op.query(spacegroup_symbol="pear,apple,Pnma")
+    assert exc.value.status_code == 422
+    assert exc.value.detail == "Unknown value(s): 'pear', 'apple'"
 
     with pytest.raises(
         ValueError, match="inequivalent space group number.*and crystal system"

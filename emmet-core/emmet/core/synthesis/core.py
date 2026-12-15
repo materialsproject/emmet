@@ -3,10 +3,10 @@ from pydantic import BaseModel, Field
 from emmet.core.synthesis.materials import ExtractedMaterial
 from emmet.core.synthesis.operations import Operation
 from emmet.core.synthesis.reaction import ReactionFormula
-from emmet.core.types.enums import ValueEnum
+from emmet.core.types.enums import IgnoreCaseEnum
 
 
-class SynthesisTypeEnum(str, ValueEnum):
+class SynthesisTypeEnum(str, IgnoreCaseEnum):
     solid_state = "solid-state"
     sol_gel = "sol-gel"
 

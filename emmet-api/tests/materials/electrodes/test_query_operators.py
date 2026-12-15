@@ -1,6 +1,7 @@
 from emmet.api.routes.materials.insertion_electrodes.query_operators import (
     ElectrodeElementsQuery,
     ElectrodeFormulaQuery,
+    ElectrodeMaterialIDQuery,
     ElectrodesChemsysQuery,
     MultiBatteryIDQuery,
     WorkingIonQuery,
@@ -74,3 +75,12 @@ def test_multi_battery_id_query():
             "working_ion": {"$in": ["Ca"]},
         }
     }
+
+
+def test_electrode_material_id_query():
+    op = ElectrodeMaterialIDQuery()
+
+    assert op.query(material_ids="mp-149, mp-13") == {
+        "criteria": {"material_ids": {"$in": ["mp-aaaaaaft", "mp-aaaaaaan"]}}
+    }
+    assert op.query(material_ids=None) == {"criteria": {}}

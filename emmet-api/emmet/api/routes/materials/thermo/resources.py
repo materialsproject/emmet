@@ -31,7 +31,8 @@ def thermo_resource(thermo_store):
             NumericQuery(model=ThermoDoc),
             PaginationQuery(),
             SparseFieldsQuery(
-                ThermoDoc, default_fields=["thermo_id", "material_id", "last_updated"]
+                ThermoDoc,
+                default_fields=["material_id", "thermo_type", "last_updated"],
             ),
             LicenseQuery(),
             IdFormatQuery(model=ThermoDoc),
