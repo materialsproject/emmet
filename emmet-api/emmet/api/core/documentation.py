@@ -70,7 +70,9 @@ tags_meta = [
             the schemes discussed by \
             [Jain *et al.*](https://journals.aps.org/prb/abstract/10.1103/PhysRevB.84.045115) \
             and [Wang *et al.*](https://chemrxiv.org/engage/chemrxiv/article-details/60c758d9469df42a4ef45757)\
-            See the `ThermoDoc` schema for a full list of fields returned by this route.",
+            See the `ThermoDoc` schema for a full list of fields returned by this route. \
+            The `thermo_ids` query parameter is planned for deprecation in a future release; \
+            query with `material_ids` and `thermo_types` instead.",
         "externalDocs": {
             "description": "For a more detailed description",
             "url": "https://docs.materialsproject.org/methodology/total-energies",
@@ -151,7 +153,10 @@ tags_meta = [
             methodology discussed by [Mathew *et al.*](https://doi.org/10.1038/sdata.2018.151) \
             and [Chen *et al.*](https://doi.org/10.1038/s41597-021-00936-5) \
             Note that x-ray absorption spectroscopy data has not been calculated for all materials in the Materials \
-            Project database. See the `XASDoc` schema for a full list of fields returned by this route.",
+            Project database. See the `XASDoc` schema for a full list of fields returned by this route. \
+            The `spectrum_ids` query parameter and the `spectrum_id` field are planned for deprecation \
+            in a future release. Query with `task_ids`, `spectrum_type`, `absorbing_element` and `edge`, \
+            and use the `task_id`, `spectrum_type`, `absorbing_element` and `edge` fields instead.",
     },
     {
         "name": "Materials Grain Boundaries",
@@ -219,7 +224,9 @@ tags_meta = [
             methodology discussed by [Shen *et al.*](https://doi.org/10.1038/s41524-020-00422-3) \
             Note that electrode data has not been calculated for all materials in the Materials \
             Project database. See the `InsertionElectrodeDoc` and `ConversionElectrodeDoc` schema \
-            for a full list of fields returned by this route.",
+            for a full list of fields returned by this route. The `battery_ids` query parameter is \
+            planned for deprecation in a future release; query with `material_ids` and \
+            `working_ion` instead.",
     },
     {
         "name": "Materials Oxidation States",

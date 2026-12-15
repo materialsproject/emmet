@@ -1,9 +1,12 @@
 from abc import abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass
-from fastapi import Query
+from dataclasses import field as dataclass_field
+from fastapi import HTTPException, Query
 from inspect import Parameter, Signature
 
 from emmet.api.query_operator import QueryOperator
+from emmet.api.utils import split_csv
 from emmet.core.types.typing import CompoundIDType
 
 
@@ -25,10 +28,17 @@ class CompoundIDQuery(QueryOperator):
         compose the compound identifier. The first field is
         assumed to be AlphaID-like. The second and any ensuing fields
         are assumened to be Enum-like.
+    replacement (str) : Description of the query parameters to use instead of
+        this one. When set, the parameter description states that this
+        parameter is planned for deprecation.
+    pre_processor (callable) : Splits the query value into identifier strings.
+        Empty strings are ignored.
     """
 
     field_name: str = "identifier"
     identifier_fields: tuple[str, ...] = ("material_id",)
+    replacement: str = ""
+    pre_processor: Callable[[str], list[str]] = dataclass_field(default=split_csv)
 
     @staticmethod
     @abstractmethod
@@ -42,13 +52,19 @@ class CompoundIDQuery(QueryOperator):
     def __post_init__(self) -> None:
 
         field = f"{self.field_name}s"
+        description = f"Comma-separated list of {self.field_name} values to query on."
+        if self.replacement:
+            description += (
+                " Planned for deprecation in a future release."
+                f" Query with {self.replacement} instead."
+            )
         params = [
             Parameter(
                 field,
                 Parameter.KEYWORD_ONLY,
                 default=Query(
                     default=None,
-                    description=f"Comma-separated list of {self.field_name} values to query on.",
+                    description=description,
                 ),
                 annotation=str,
             )
@@ -56,13 +72,25 @@ class CompoundIDQuery(QueryOperator):
 
         def _query(**kwargs):
 
-            identifiers = {v.strip() for v in (kwargs.get(field) or "").split(",") if v}
+            identifiers = dict.fromkeys(
+                v for v in self.pre_processor(kwargs.get(field) or "") if v
+            )
             if len(identifiers) == 0:
                 return {"criteria": {}}
 
-            identifiers_as_components = [
-                self.validate_identifer(idx) for idx in identifiers
-            ]
+            identifiers_as_components = []
+            invalid = []
+            for idx in identifiers:
+                try:
+                    identifiers_as_components.append(self.validate_identifer(idx))
+                except ValueError:
+                    invalid.append(idx)
+            if invalid:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Invalid {self.field_name} value(s): "
+                    f"{', '.join(map(repr, invalid))}",
+                )
 
             components = {
                 self.identifier_fields[0]: {

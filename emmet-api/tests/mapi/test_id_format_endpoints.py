@@ -300,6 +300,117 @@ async def test_conversion_electrode_ids(mock_database):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "resource, model, name",
+    [
+        (insertion_electrodes_resource, InsertionElectrodeDoc, "insertion_electrodes"),
+        (
+            conversion_electrodes_resource,
+            ConversionElectrodeDoc,
+            "conversion_electrodes",
+        ),
+    ],
+)
+async def test_electrode_default_fields(mock_database, resource, model, name):
+    collection = mock_database[name]
+    await collection.insert_one(
+        _stored(
+            model,
+            material_ids=["mp-aaaaaaft", "mp-aaaaaaan"],
+            working_ion="Li",
+            battery_formula="Li0-1Si",
+            last_updated="2024-11-21 21:25:11.212435+00:00",
+        )
+    )
+    client = _client(resource(CollectionWithKey(collection, "battery_id")))
+    res = client.get(f"/{name}/", params={"id_format": "legacy"})
+    assert res.status_code == 200, res.text
+    assert res.json()["data"] == [
+        {
+            "material_ids": ["mp-149", "mp-13"],
+            "working_ion": "Li",
+            "last_updated": "2024-11-21 21:25:11.212435+00:00",
+        }
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "resource, model, name",
+    [
+        (insertion_electrodes_resource, InsertionElectrodeDoc, "insertion_electrodes"),
+        (
+            conversion_electrodes_resource,
+            ConversionElectrodeDoc,
+            "conversion_electrodes",
+        ),
+    ],
+)
+async def test_electrode_material_ids_matches_battery_ids(
+    mock_database, resource, model, name
+):
+    collection = mock_database[name]
+    await collection.insert_many(
+        [
+            _stored(
+                model,
+                material_ids=["mp-aaaaaaft", "mp-aaaaaaan"],
+                working_ion=ion,
+                last_updated="2024-11-21 21:25:11.212435+00:00",
+            )
+            for ion in ("Li", "Ca")
+        ]
+        + [
+            _stored(
+                model,
+                material_ids=["mp-aaaaaaba"],
+                working_ion="Li",
+                last_updated="2024-11-21 21:25:11.212435+00:00",
+            )
+        ]
+    )
+    client = _client(resource(CollectionWithKey(collection, "battery_id")))
+
+    by_material = client.get(
+        f"/{name}/", params={"material_ids": "mp-149", "working_ion": "Li"}
+    )
+    by_battery = client.get(f"/{name}/", params={"battery_ids": "mp-149_Li"})
+    assert by_material.status_code == by_battery.status_code == 200
+    assert by_material.json()["data"] == by_battery.json()["data"]
+    assert [d["working_ion"] for d in by_material.json()["data"]] == ["Li"]
+
+    both = client.get(f"/{name}/", params={"material_ids": "mp-149, mp-13"})
+    assert both.status_code == 200
+    assert len(both.json()["data"]) == 2
+
+
+@pytest.mark.asyncio
+async def test_thermo_default_fields(mock_database):
+    collection = mock_database["thermo"]
+    await collection.insert_one(
+        {
+            **_DEFAULT_CRITERIA,
+            **_stored(
+                ThermoDoc,
+                material_id="mp-aaaaaaft",
+                thermo_type="GGA_GGA+U",
+                last_updated="2024-11-21 21:25:11.212435+00:00",
+            ),
+        }
+    )
+    client = _client(thermo_resource(CollectionWithKey(collection, "thermo_id")))
+    res = client.get("/thermo/", params={"id_format": "legacy"})
+    assert res.status_code == 200, res.text
+    assert res.json()["data"] == [
+        {
+            "material_id": "mp-149",
+            "thermo_type": "GGA_GGA+U",
+            "last_updated": "2024-11-21 21:25:11.212435+00:00",
+        }
+    ]
+
+
+@pytest.mark.asyncio
 async def test_thermo_entries(mock_database):
     collection = mock_database["thermo"]
     await collection.insert_one(
