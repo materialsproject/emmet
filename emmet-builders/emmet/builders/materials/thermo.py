@@ -1,10 +1,12 @@
 import logging
 import warnings
+from collections.abc import Sequence
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from emmet.core.io.pymatgen import (
     PhaseDiagram,
     PhaseDiagramError,
+    ComputedEntry,
     ComputedStructureEntry,
 )
 
@@ -17,6 +19,29 @@ from emmet.core.types.pymatgen_types.computed_entries_adapter import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def missing_endpoints(chemsys: str, entries: Sequence[ComputedEntry]) -> list[str]:
+    """Elements of `chemsys` without an elemental entry in `entries`."""
+    present = {
+        entry.composition.chemical_system
+        for entry in entries
+        if entry.composition.is_element
+    }
+    return sorted(set(chemsys.split("-")) - present)
+
+
+def outside_elements(chemsys: str, entries: Sequence[ComputedEntry]) -> list[str]:
+    """Elements of `entries` not in `chemsys`."""
+    elements = {el.symbol for entry in entries for el in entry.composition.elements}
+    return sorted(elements - set(chemsys.split("-")))
+
+
+def is_complete(chemsys: str, entries: Sequence[ComputedEntry]) -> bool:
+    """`entries` has an elemental entry for each element of `chemsys` and no others."""
+    return not (
+        missing_endpoints(chemsys, entries) or outside_elements(chemsys, entries)
+    )
 
 
 class ThermoBuilderInput(BaseModel):
@@ -37,6 +62,22 @@ class ThermoBuilderInput(BaseModel):
         Entries for elemental endpoints of 'chemsys' are required.
         """,
     )
+
+    @model_validator(mode="after")
+    def check_complete(self) -> "ThermoBuilderInput":
+        """Raise if an entry list is not `is_complete` for `chemsys`."""
+        for thermo_type, entries in self.entries.items():
+            problems = []
+            if missing := missing_endpoints(self.chemsys, entries):
+                problems.append(f"missing endpoints {missing}")
+            if outside := outside_elements(self.chemsys, entries):
+                problems.append(f"elements outside the system {outside}")
+            if problems:
+                raise ValueError(
+                    f"{thermo_type.value} entries for {self.chemsys}: "
+                    + "; ".join(problems)
+                )
+        return self
 
 
 class ThermoBuilderOutput(BaseModel):
@@ -71,7 +112,7 @@ def build_thermo_docs_and_phase_diagram_docs(
             warnings.simplefilter("ignore")
             with HiddenPrints():
                 _thermo_docs, _phase_diagram_doc = _produce_pair(
-                    entry_list, thermo_type, builder_meta=builder_meta
+                    entry_list, thermo_type, chemsys, builder_meta=builder_meta
                 )
                 thermo_docs[thermo_type] = _thermo_docs
                 phase_diagram_docs[thermo_type] = _phase_diagram_doc
@@ -86,6 +127,7 @@ def build_thermo_docs_and_phase_diagram_docs(
 def _produce_pair(
     computed_structure_entries: list[ComputedStructureEntry],
     thermo_type: ThermoType,
+    chemsys: str,
     *,
     builder_meta: EmmetMeta | None = None,
 ) -> ThermoPDPair:
@@ -104,9 +146,6 @@ def _produce_pair(
         )
 
         if phase_diagram:
-            chemsys = "-".join(
-                sorted(set([el.symbol for el in phase_diagram.elements]))
-            )
             phase_diagram_id = f"{chemsys}_{thermo_type.value}"
             phase_diagram_doc = PhaseDiagramDoc(  # type: ignore[call-arg]
                 phase_diagram_id=phase_diagram_id,
