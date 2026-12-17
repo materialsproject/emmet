@@ -100,14 +100,14 @@ pylatexenc==2.11
     # via bibtexparser
 pymatgen==2026.10.24
     # via emmet-core (emmet/emmet-core/pyproject.toml)
-pymatgen-core==2026.12.3
+pymatgen-core==2026.12.15
     # via
     #   emmet-core (emmet/emmet-core/pyproject.toml)
     #   pymatgen
     #   pymatgen-io-validation
 pymatgen-io-validation==0.1.4
     # via emmet-core (emmet/emmet-core/pyproject.toml)
-pyparsing==3.3.3
+pyparsing==3.3.4
     # via matplotlib
 python-dateutil==4.0.0
     # via
@@ -115,7 +115,7 @@ python-dateutil==4.0.0
     #   pandas
 python-dotenv==1.2.4
     # via pydantic-settings
-pyyaml==6.0.4
+pyyaml==6.0.5
     # via pybtex
 requests==2.34.2
     # via
@@ -133,7 +133,7 @@ sympy==1.14.0
     # via pymatgen-core
 tabulate==0.10.0
     # via pymatgen-core
-tqdm==4.70.1
+tqdm==4.70.2
     # via pymatgen-core
 typeguard==4.7.0
     # via inflect
@@ -153,5 +153,5 @@ tzdata==2026.6
     # via python-dateutil
 uncertainties==3.2.3
     # via pymatgen-core
-urllib3==2.8.0
+urllib3==2.8.1
     # via requests
