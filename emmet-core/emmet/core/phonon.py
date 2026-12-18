@@ -61,6 +61,38 @@ class PhononMethod(ValueEnum):
     PHEASY = "pheasy"
 
 
+class PhononStabilityClass(ValueEnum):
+    """Dynamical stability class of a phonon band structure.
+
+    The three translational modes are identified at Gamma from their eigenvectors and tracked
+    along each continuous path segment by one-to-one eigenvector overlap.
+    """
+
+    REAL_FREQUENCIES = "real_frequencies"
+    GAMMA_ARTIFACT = "gamma_artifact"
+    IMAG_OPTICAL = "imag_optical"
+    IMAG_ACOUSTIC_AWAY_FROM_GAMMA = "imag_acoustic_away_from_gamma"
+
+
+class PheasyFitRoute(ValueEnum):
+    """Invariance conditions imposed on the fitted second-order force constants."""
+
+    ASR = "ASR"
+    ASR_BH = "ASR + BH"
+    ASR_BH_H = "ASR + BH + H"
+    ASR_BH_DIPOLE = "ASR + BH(dipole)"
+    ASR_BH_DIPOLE_H = "ASR + BH(dipole) + H"
+    ASR_BH_DIPOLE_H_DIPOLE = "ASR + BH(dipole) + H(dipole)"
+
+
+class NoNacReason(ValueEnum):
+    """Reason non-analytical correction was not applied."""
+
+    NO_DIELECTRIC_RUN = "no_dielectric_run"
+    IDENTITY_DIELECTRIC_TENSOR = "identity_dielectric_tensor"
+    UNUSABLE_DIELECTRIC_RUN = "unusable_dielectric_run"
+
+
 class PhononDOS(BandTheoryBase):
     """Define schema of pymatgen phonon density of states."""
 
@@ -636,6 +668,81 @@ class PhononBSDOSTask(StructureMetadata):
     thermal_displacement_data: ThermalDisplacementData | None = Field(
         None,
         description="Includes all data of the computation of the thermal displacements",
+    )
+
+    phonon_stability_class: PhononStabilityClass | None = Field(
+        None,
+        description="Stability class on the latimer_munro high-symmetry path. A frequency below -0.1 THz "
+        "counts as imaginary. real_frequencies means no frequency is below -0.1 THz. Otherwise the "
+        "deepest imaginary mode sets the class. It is gamma_artifact if it is a translational mode at "
+        "Gamma, or if it lies on a translational branch that stays below zero from Gamma to that mode. "
+        "It is imag_acoustic_away_from_gamma if it lies on a translational branch that reaches zero or "
+        "positive frequency between Gamma and that mode. It is imag_optical if no translational branch "
+        "reaches it. All modes within 1e-4 THz of the lowest frequency are compared. If their classes "
+        "differ, gamma_artifact comes first, then imag_acoustic_away_from_gamma, and then imag_optical.",
+    )
+
+    min_frequency: float | None = Field(
+        None,
+        description="Lowest phonon frequency on the latimer_munro high-symmetry path in THz. Imaginary "
+        "frequencies are negative.",
+    )
+
+    max_frequency: float | None = Field(
+        None,
+        description="Highest phonon frequency on the latimer_munro high-symmetry path in THz.",
+    )
+
+    debye_temperature: float | None = Field(
+        None,
+        description="Debye temperature in K from the total phonon DOS. g(f) = a f^2 is fitted to the DOS "
+        "for 0 < f <= f_max / 4, with f_max the highest frequency of the DOS. Then theta_D = (h / k_B) "
+        "(9 N / a)^(1/3), with N the number of atoms in the primitive cell. This is not the elastic "
+        "Debye temperature. None if phonon_stability_class is not real_frequencies or the fit fails.",
+    )
+
+    pheasy_fit_rmse: float | None = Field(
+        None,
+        description="Root mean square force error in eV/Angstrom of the second-order force constants Phi, "
+        "sqrt(mean((F + Phi u)^2)) over all force components. F is the DFT forces of the displaced "
+        "supercells minus the forces of the undisplaced supercell, and u is the atomic displacements.",
+    )
+
+    pheasy_fit_relative_error: float | None = Field(
+        None,
+        description="Relative force error of the second-order force constants Phi, ||F + Phi u|| / ||F||, "
+        "with F and u as in pheasy_fit_rmse.",
+    )
+
+    pheasy_fit_route: PheasyFitRoute | None = Field(
+        None,
+        description="Invariance conditions kept for the fitted second-order force constants. ASR is the "
+        "acoustic sum rule, BH the Born-Huang rotational invariance conditions, and H the Huang "
+        "equilibrium conditions. (dipole) means the condition includes the dipole-dipole term.",
+    )
+
+    has_nac: bool | None = Field(
+        None,
+        description="Whether non-analytical correction (NAC) was applied in the phonon calculation.",
+    )
+
+    no_nac_reason: NoNacReason | None = Field(
+        None,
+        description="Reason non-analytical correction was not applied, one of no_dielectric_run, "
+        "identity_dielectric_tensor, or unusable_dielectric_run. None when NAC is applied or not "
+        "recorded.",
+    )
+
+    enlarged_supercell_used: bool | None = Field(
+        None,
+        description="Whether the force constants come from an enlarged supercell, with one more cell along "
+        "each lattice direction than the supercell of an earlier phonon calculation of the same material.",
+    )
+
+    version: str | None = Field(
+        None,
+        description="Release version of Materials Project's Harmonic Phonon Database (e.g., 'v1.1' or "
+        "'v1.2').",
     )
 
     calc_meta: list[CalcMeta] | None = Field(
