@@ -16,13 +16,13 @@ bibtexparser==2.1.0
     # via pymatgen-core
 blake3==1.0.12
     # via emmet-core
-boto3==1.44.23
+boto3==1.45.2
     # via emmet-api (emmet/emmet-api/pyproject.toml)
-botocore==1.44.23
+botocore==1.45.2
     # via
     #   boto3
     #   s3transfer
-bytecode==0.19.2
+bytecode==0.19.3
     # via ddtrace
 certifi==2026.11.20
     # via requests
@@ -40,11 +40,11 @@ ddtrace==4.8.2
     # via emmet-api (emmet/emmet-api/pyproject.toml)
 dnspython==2.9.2
     # via pymongo
-emmet-core==0.88.4rc0
+emmet-core==0.88.4
     # via emmet-api (emmet/emmet-api/pyproject.toml)
 envier==0.6.1
     # via ddtrace
-fastapi==0.168.0
+fastapi==0.168.1
     # via emmet-api (emmet/emmet-api/pyproject.toml)
 fonttools==4.69.1
     # via matplotlib
@@ -171,7 +171,7 @@ pymatgen-analysis-alloys==0.0.9
     # via emmet-api (emmet/emmet-api/pyproject.toml)
 pymatgen-analysis-defects==2026.10.24
     # via emmet-api (emmet/emmet-api/pyproject.toml)
-pymatgen-core==2026.12.3
+pymatgen-core==2026.12.15
     # via
     #   emmet-core
     #   mp-pyrho
@@ -184,16 +184,16 @@ pymatgen-io-validation==0.1.4
     #   emmet-core
 pymongo==4.17.0
     # via emmet-api (emmet/emmet-api/pyproject.toml)
-pyparsing==3.3.3
+pyparsing==3.3.4
     # via matplotlib
-python-dateutil==2.9.0.post0
+python-dateutil==4.0.0
     # via
     #   botocore
     #   matplotlib
     #   pandas
 python-dotenv==1.2.4
     # via pydantic-settings
-pyyaml==6.0.4
+pyyaml==6.0.5
     # via pybtex
 requests==2.34.2
     # via
@@ -201,7 +201,7 @@ requests==2.34.2
     #   pymatgen-io-validation
 ruamel-yaml==0.19.1
     # via monty
-s3transfer==0.19.3
+s3transfer==0.19.4
     # via boto3
 scikit-image==0.26.0
     # via pymatgen-analysis-defects
@@ -217,8 +217,6 @@ shapely==2.2.0
     # via
     #   emmet-api (emmet/emmet-api/pyproject.toml)
     #   pymatgen-analysis-alloys
-six==1.17.0
-    # via python-dateutil
 spglib==2.8.0
     # via pymatgen-core
 starlette==1.10.0
@@ -227,9 +225,9 @@ sympy==1.14.0
     # via pymatgen-core
 tabulate==0.10.0
     # via pymatgen-core
-tifffile==2026.11.26
+tifffile==2026.12.12
     # via scikit-image
-tqdm==4.70.1
+tqdm==4.70.2
     # via pymatgen-core
 typeguard==4.7.0
     # via inflect
@@ -250,13 +248,15 @@ typing-inspection==0.4.5
     #   fastapi
     #   pydantic
     #   pydantic-settings
+tzdata==2026.6
+    # via python-dateutil
 uncertainties==3.2.3
     # via pymatgen-core
-urllib3==2.8.0
+urllib3==2.8.1
     # via
     #   botocore
     #   requests
-uvicorn==0.56.0
+uvicorn==0.58.0
     # via emmet-api (emmet/emmet-api/pyproject.toml)
 wrapt==2.5.2
     # via ddtrace
