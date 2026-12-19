@@ -126,12 +126,66 @@ def test_no_nac_reason_query():
         assert exc_info.value.status_code == 422
 
 
-def test_phonon_version_query():
+@pytest.mark.asyncio
+async def test_phonon_version_query():
     op = PhononVersionQuery()
 
-    assert op.query(version=None) == {"criteria": {}}
-    assert op.query(version="") == {"criteria": {}}
-    assert op.query(version="v1.2") == {"criteria": {"version": {"$in": ["v1.2"]}}}
-    assert op.query(version="v1.1, v1.2") == {
+    assert await op.query(version=None) == {"criteria": {}}
+    assert await op.query(version="") == {"criteria": {}}
+    assert await op.query(version="v1.2") == {
+        "criteria": {"version": {"$in": ["v1.2"]}}
+    }
+    assert await op.query(version="v1.1, v1.2") == {
         "criteria": {"version": {"$in": ["v1.1", "v1.2"]}}
     }
+
+
+class _FakeCollection:
+    def __init__(self, versions):
+        self.versions = versions
+        self.calls = 0
+
+    async def distinct(self, key):
+        assert key == "version"
+        self.calls += 1
+        return self.versions
+
+
+@pytest.mark.asyncio
+async def test_latest_version_orders_numerically_and_skips_invalid():
+    coll = _FakeCollection(["v1.2", "v1.10", "v1.9", "bogus", None, 3])
+    assert await PhononVersionQuery(collection=coll).latest_version() == "v1.10"
+    op = PhononVersionQuery(collection=_FakeCollection([]))
+    assert await op.latest_version() is None
+    op = PhononVersionQuery(collection=_FakeCollection(["bogus"]))
+    assert await op.latest_version() is None
+
+
+@pytest.mark.asyncio
+async def test_phonon_version_query_defaults_to_latest():
+    coll = _FakeCollection(["v1.1", "v1.2"])
+    op = PhononVersionQuery(collection=coll)
+
+    # No version: newest release, plus documents without a version.
+    assert await op.query(version=None) == {
+        "criteria": {"version": {"$in": ["v1.2", None]}}
+    }
+    assert await op.query(version="") == {
+        "criteria": {"version": {"$in": ["v1.2", None]}}
+    }
+    # An explicit version is used as given, without reading the collection.
+    calls = coll.calls
+    assert await op.query(version="v1.1") == {
+        "criteria": {"version": {"$in": ["v1.1"]}}
+    }
+    assert coll.calls == calls
+
+    # A release added later is used on the next request.
+    coll.versions = ["v1.1", "v1.2", "v1.3"]
+    assert await op.query(version=None) == {
+        "criteria": {"version": {"$in": ["v1.3", None]}}
+    }
+
+    # Nothing is versioned yet: no restriction.
+    op = PhononVersionQuery(collection=_FakeCollection([]))
+    assert await op.query(version=None) == {"criteria": {}}
