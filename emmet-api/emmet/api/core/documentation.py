@@ -116,13 +116,17 @@ tags_meta = [
             [Sahasrabuddhe *et al.*](https://doi.org/10.26434/chemrxiv.15004632). \
             Note that phonon data has not been calculated for all materials in the Materials \
             Project database. See the `PhononBSDOSTask` schema for a full list of fields returned by this route. \
+            By default, only the latest release of Materials Project's Harmonic Phonon Database is returned \
+            (plus data without a release version, such as dfpt); use `version` to select other releases. \
             Phonon band structures, densities of states, and force constants are not served by this route. \
             They are available as Delta Lake tables in the public `materialsproject-parsed` bucket \
-            (AWS Open Data, e.g. `aws s3 ls --no-sign-request s3://materialsproject-parsed/phonon/`), keyed by \
-            `identifier` and `phonon_method`: band structures at \
-            `s3://materialsproject-parsed/phonon/electronic-structure/bandstructures/`, densities of states at \
-            `s3://materialsproject-parsed/phonon/electronic-structure/dos/`, and force constants at \
-            `s3://materialsproject-parsed/phonon/force-constants/`.",
+            (AWS Open Data, e.g. `aws s3 ls --no-sign-request s3://materialsproject-parsed/core/phonon/`), keyed by \
+            `identifier`, `phonon_method` and `version`: band structures at \
+            `s3://materialsproject-parsed/core/phonon/bandstructures/`, densities of states at \
+            `s3://materialsproject-parsed/core/phonon/dos/`, force constants at \
+            `s3://materialsproject-parsed/core/phonon/force-constants/`, and the data of this route at \
+            `s3://materialsproject-parsed/core/phonon/tasks/`. \
+            The tables under `s3://materialsproject-parsed/phonon/` hold release v1.1 only.",
         "externalDocs": {
             "description": "For a more detailed description",
             "url": "https://docs.materialsproject.org/methodology/phonons",

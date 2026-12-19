@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, cast, Literal, TypedDict
@@ -59,6 +60,28 @@ class PhononMethod(ValueEnum):
     DFPT = "dfpt"
     PHONOPY = "phonopy"
     PHEASY = "pheasy"
+
+
+_PHONON_VERSION_PATTERN = re.compile(r"^v?(\d+(?:\.\d+)*)$")
+
+
+def phonon_version_key(version: str) -> tuple[int, ...]:
+    """Sort key of a release version of the Harmonic Phonon Database.
+
+    Versions compare numerically by component, so "v1.10" sorts after "v1.2".
+
+    Args:
+        version: a release version such as "v1.2"
+
+    Returns:
+        tuple of the numeric components, e.g. (1, 2)
+
+    Raises:
+        ValueError: if `version` is not "v<major>[.<minor>...]".
+    """
+    if not (match := _PHONON_VERSION_PATTERN.match(version.strip())):
+        raise ValueError(f"Invalid phonon database version: {version!r}")
+    return tuple(int(part) for part in match.group(1).split("."))
 
 
 class PhononStabilityClass(ValueEnum):
