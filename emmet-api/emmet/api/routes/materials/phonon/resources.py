@@ -42,7 +42,7 @@ def phonon_bsdos_resource(phonon_bs_store):
             PheasyFitRouteQuery(),
             HasNacQuery(),
             NoNacReasonQuery(),
-            PhononVersionQuery(),
+            PhononVersionQuery(collection=phonon_bs_store.collection),
             NumericQuery(model=PhononBSDOSTask, excluded_fields=["composition"]),
             PaginationQuery(),
             SparseFieldsQuery(

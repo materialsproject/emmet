@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import partial
+from typing import Any
 
 from fastapi import Query
 
@@ -13,8 +15,11 @@ from emmet.core.phonon import (
     PheasyFitRoute,
     PhononMethod,
     PhononStabilityClass,
+    phonon_version_key,
 )
 from emmet.core.types.enums import ValueEnum
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -170,18 +175,45 @@ class NoNacReasonQuery(InQuery):
 
 @dataclass
 class PhononVersionQuery(InQuery):
-    """Generate a query for release versions of Materials Project's Harmonic Phonon Database."""
+    """Generate a query for release versions of Materials Project's Harmonic Phonon Database.
+
+    Without `version`, and with `collection` set, only documents of the newest
+    version are matched, plus documents without a version (e.g., dfpt).
+    Documents of older versions are not returned. Versions that are not of the
+    form "v<major>.<minor>" are ignored when finding the newest.
+    """
 
     field_name: str = "version"
+    collection: Any = None
 
-    def query(
+    async def latest_version(self) -> str | None:
+        """The newest version stored in `collection`, None if no document has one."""
+        valid = []
+        for version in await self.collection.distinct(self.field_name):
+            if not isinstance(version, str):
+                continue
+            try:
+                phonon_version_key(version)
+            except ValueError:
+                logger.warning(f"Ignoring invalid phonon database version {version!r}")
+                continue
+            valid.append(version)
+        return max(valid, key=phonon_version_key) if valid else None
+
+    async def query(
         self,
         version: str | None = Query(
             None,
             description=(
                 "Comma-separated list of release versions of Materials Project's Harmonic "
-                "Phonon Database to query on (e.g., 'v1.1' or 'v1.2')."
+                "Phonon Database to query on (e.g., 'v1.1' or 'v1.2'). Defaults to the "
+                "latest release. Data without a release version, such as dfpt, is only "
+                "returned by queries that do not set this parameter."
             ),
         ),
     ) -> STORE_PARAMS:
-        return self._prepare_query(version)
+        if version:
+            return self._prepare_query(version)
+        if self.collection is not None and (latest := await self.latest_version()):
+            return {"criteria": {self.field_name: {"$in": [latest, None]}}}
+        return {"criteria": {}}

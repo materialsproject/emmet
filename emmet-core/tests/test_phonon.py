@@ -19,6 +19,7 @@ from emmet.core.phonon import (
     PhononBSDOSDoc,
     PhononDOS,
     PhononStabilityClass,
+    phonon_version_key,
 )
 from emmet.core.testing_utils import assert_schemas_equal
 
@@ -223,3 +224,22 @@ def test_acoustic_sum_rule_per_atom_row_sum():
     fcs_bad = np.ones((n_atoms, n_atoms, 3, 3))
     doc_bad = PhononBSDOSDoc(force_constants=fcs_bad.tolist())
     assert doc_bad.check_sum_rule_deviations.asr == float(n_atoms)
+
+
+def test_phonon_version_key_orders_numerically():
+    versions = ["v1.10", "v1.2", "v1.1", "v2.0", "v1.2.1", "1.3"]
+    assert sorted(versions, key=phonon_version_key) == [
+        "v1.1",
+        "v1.2",
+        "v1.2.1",
+        "1.3",
+        "v1.10",
+        "v2.0",
+    ]
+    assert phonon_version_key(" v1.2 ") == (1, 2)
+
+
+@pytest.mark.parametrize("bad", ["", "latest", "v1.", "v1.x", "1.2-rc1", "vv1"])
+def test_phonon_version_key_rejects_malformed(bad):
+    with pytest.raises(ValueError):
+        phonon_version_key(bad)

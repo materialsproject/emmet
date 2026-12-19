@@ -55,6 +55,9 @@ class AsyncMongomockCollection:
     async def delete_many(self, filter):
         return self.collection.delete_many(filter)
 
+    async def distinct(self, key, filter=None, **kwargs):
+        return self.collection.distinct(key, filter)
+
     async def count_documents(self, filter=None, **kwargs):
         # Filter out unsupported kwargs like 'hint'
         filtered_kwargs = {
