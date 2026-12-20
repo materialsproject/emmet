@@ -1221,6 +1221,51 @@ class PhononBSDOSDoc(PhononBSDOSTask):
         return None
 
 
+class PhononBSRow(PhononBS):
+    """A row of the phonon band structure table: the model plus the keys it is looked up by."""
+
+    phonon_method: PhononMethod = Field(
+        description="The method used to calculate phonon properties."
+    )
+    version: str | None = Field(
+        None,
+        description="Release version of Materials Project's Harmonic Phonon Database "
+        "(e.g., 'v1.2'). None for data without a release version, such as dfpt.",
+    )
+
+
+class PhononDOSRow(PhononDOS):
+    """A row of the phonon density of states table: the model plus the keys it is looked up by."""
+
+    phonon_method: PhononMethod = Field(
+        description="The method used to calculate phonon properties."
+    )
+    version: str | None = Field(
+        None,
+        description="Release version of Materials Project's Harmonic Phonon Database "
+        "(e.g., 'v1.2'). None for data without a release version, such as dfpt.",
+    )
+
+
+class PhononForceConstantsRow(BaseModel):
+    """A row of the phonon force constants table."""
+
+    identifier: TaskIdentifierType = Field(
+        description="The identifier of the phonon analysis task."
+    )
+    phonon_method: PhononMethod = Field(
+        description="The method used to calculate phonon properties."
+    )
+    version: str | None = Field(
+        None,
+        description="Release version of Materials Project's Harmonic Phonon Database "
+        "(e.g., 'v1.2'). None for data without a release version, such as dfpt.",
+    )
+    force_constants: list[list[Matrix3D]] = Field(
+        description="Force constants between every pair of atoms in the structure"
+    )
+
+
 class PhononWarnings(DocEnum):
     ASR = "ASR break", "acoustic sum rule max breaking is larger than 30 cm^-1."
     CNSR = "CNSR break", "charge neutrality sum rule max breaking is larger than 0.2."
