@@ -200,7 +200,7 @@ class PhononVersionQuery(InQuery):
             valid.append(version)
         return max(valid, key=phonon_version_key) if valid else None
 
-    async def query(
+    async def query(  # type: ignore[override]
         self,
         version: str | None = Query(
             None,
