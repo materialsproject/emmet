@@ -62,13 +62,14 @@ class PhononMethod(ValueEnum):
     PHEASY = "pheasy"
 
 
-_PHONON_VERSION_PATTERN = re.compile(r"^v?(\d+(?:\.\d+)*)$")
+_PHONON_VERSION_PATTERN = re.compile(r"^v?(\d+(?:\.\d+)*)$", re.IGNORECASE)
 
 
 def phonon_version_key(version: str) -> tuple[int, ...]:
     """Sort key of a release version of the Harmonic Phonon Database.
 
     Versions compare numerically by component, so "v1.10" sorts after "v1.2".
+    The leading "v" is optional and case-insensitive.
 
     Args:
         version: a release version such as "v1.2"

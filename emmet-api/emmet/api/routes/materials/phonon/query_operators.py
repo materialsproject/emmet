@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import Any
 
-from fastapi import Query
+from fastapi import HTTPException, Query
 
 from emmet.api.query_operator import BoolQuery, InQuery, QueryOperator
 from emmet.api.utils import STORE_PARAMS, match_case, process_identifiers, split_csv
@@ -177,28 +177,65 @@ class NoNacReasonQuery(InQuery):
 class PhononVersionQuery(InQuery):
     """Generate a query for release versions of Materials Project's Harmonic Phonon Database.
 
+    Requested versions match stored versions by number, ignoring case, whitespace
+    and the leading "v" ("V1.2" and "1.2" match "v1.2"). With `collection` set,
+    versions not stored in it return a 422 error. Without `collection`, only the
+    format is checked.
+
     Without `version`, and with `collection` set, only documents of the newest
     version are matched, plus documents without a version (e.g., dfpt).
-    Documents of older versions are not returned. Versions that are not of the
-    form "v<major>.<minor>" are ignored when finding the newest.
+    Documents of older versions are not returned. Stored versions that are not
+    of the form "v<major>[.<minor>...]" are ignored.
     """
 
     field_name: str = "version"
     collection: Any = None
 
-    async def latest_version(self) -> str | None:
-        """The newest version stored in `collection`, None if no document has one."""
-        valid = []
+    async def known_versions(self) -> dict[tuple[int, ...], str]:
+        """Valid versions stored in `collection`, keyed by `phonon_version_key`."""
+        known: dict[tuple[int, ...], str] = {}
         for version in await self.collection.distinct(self.field_name):
             if not isinstance(version, str):
                 continue
             try:
-                phonon_version_key(version)
+                known.setdefault(phonon_version_key(version), version)
             except ValueError:
                 logger.warning(f"Ignoring invalid phonon database version {version!r}")
+        return known
+
+    async def latest_version(self) -> str | None:
+        """The newest version stored in `collection`, None if no document has one."""
+        known = await self.known_versions()
+        return known[max(known)] if known else None
+
+    async def _resolve(self, version: str) -> list[str]:
+        """Stored versions that match the comma-separated `version`.
+
+        Raises a 422 error that lists the values with no match.
+        """
+        requested = split_csv(version)
+        known = await self.known_versions() if self.collection is not None else None
+        resolved: list[str] = []
+        unknown: list[str] = []
+        for item in requested:
+            try:
+                key = phonon_version_key(item)
+            except ValueError:
+                unknown.append(item)
                 continue
-            valid.append(version)
-        return max(valid, key=phonon_version_key) if valid else None
+            if known is None:
+                resolved.append(item)
+            elif key in known:
+                resolved.append(known[key])
+            else:
+                unknown.append(item)
+
+        if unknown:
+            detail = f"Unknown value(s): {', '.join(map(repr, unknown))}"
+            if known:
+                detail += f". Known versions: {', '.join(map(repr, (known[k] for k in sorted(known))))}"
+            raise HTTPException(status_code=422, detail=detail)
+        return resolved
 
     async def query(  # type: ignore[override]
         self,
@@ -206,14 +243,18 @@ class PhononVersionQuery(InQuery):
             None,
             description=(
                 "Comma-separated list of release versions of Materials Project's Harmonic "
-                "Phonon Database to query on (e.g., 'v1.1' or 'v1.2'). Defaults to the "
+                "Phonon Database to query on (e.g., 'v1.1' or 'v1.2'), matched "
+                "case-insensitively. Unknown versions return an error. Only pheasy data "
+                "has release versions. Defaults to the "
                 "latest release. Data without a release version, such as dfpt, is only "
                 "returned by queries that do not set this parameter."
             ),
         ),
     ) -> STORE_PARAMS:
         if version:
-            return self._prepare_query(version)
+            return {
+                "criteria": {self.field_name: {"$in": await self._resolve(version)}}
+            }
         if self.collection is not None and (latest := await self.latest_version()):
             return {"criteria": {self.field_name: {"$in": [latest, None]}}}
         return {"criteria": {}}
