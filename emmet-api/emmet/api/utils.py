@@ -64,7 +64,7 @@ def merge_queries(queries: list[STORE_PARAMS]) -> STORE_PARAMS:
         if "properties" in sub_query:
             properties.extend(sub_query["properties"])
 
-    remainder = {
+    remainder: STORE_PARAMS = {
         k: v
         for query in queries
         for k, v in query.items()
@@ -88,7 +88,7 @@ def merge_atlas_queries(queries: list[STORE_PARAMS]) -> STORE_PARAMS:
         if sub_query.get("properties", False):
             properties.extend(sub_query["properties"])
 
-    remainder = {
+    remainder: STORE_PARAMS = {
         k: v
         for query in queries
         for k, v in query.items()
