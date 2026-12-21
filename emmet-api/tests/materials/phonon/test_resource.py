@@ -70,3 +70,18 @@ async def test_default_with_identifier_and_method_filters(client):
     assert [d["identifier"] for d in res.json()["data"]] == ["aaaaaaaa"]
     res = _get(client, identifiers="aaaaaaab")
     assert res.json()["data"] == []
+
+
+@pytest.mark.asyncio
+async def test_unknown_version_returns_422(client):
+    for version in ("bogus", "v9.9"):
+        res = _get(client, version=version)
+        assert res.status_code == 422, res.text
+        assert "Known versions: 'v1.1', 'v1.2'" in res.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_version_is_case_insensitive(client):
+    res = _get(client, version="V1.1", phonon_method="pheasy")
+    assert res.status_code == 200, res.text
+    assert {d["version"] for d in res.json()["data"]} == {"v1.1"}

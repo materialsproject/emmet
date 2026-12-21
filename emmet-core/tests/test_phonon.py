@@ -237,6 +237,7 @@ def test_phonon_version_key_orders_numerically():
         "v2.0",
     ]
     assert phonon_version_key(" v1.2 ") == (1, 2)
+    assert phonon_version_key("V1.2") == (1, 2)
 
 
 @pytest.mark.parametrize("bad", ["", "latest", "v1.", "v1.x", "1.2-rc1", "vv1"])

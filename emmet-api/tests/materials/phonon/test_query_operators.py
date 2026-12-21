@@ -152,7 +152,7 @@ class _FakeCollection:
 
 
 @pytest.mark.asyncio
-async def test_latest_version_orders_numerically_and_skips_invalid():
+async def test_latest_version_orders_numerically_and_ignores_invalid_stored_versions():
     coll = _FakeCollection(["v1.2", "v1.10", "v1.9", "bogus", None, 3])
     assert await PhononVersionQuery(collection=coll).latest_version() == "v1.10"
     op = PhononVersionQuery(collection=_FakeCollection([]))
@@ -173,12 +173,10 @@ async def test_phonon_version_query_defaults_to_latest():
     assert await op.query(version="") == {
         "criteria": {"version": {"$in": ["v1.2", None]}}
     }
-    # An explicit version is used as given, without reading the collection.
-    calls = coll.calls
+    # An explicit version is used instead of the default.
     assert await op.query(version="v1.1") == {
         "criteria": {"version": {"$in": ["v1.1"]}}
     }
-    assert coll.calls == calls
 
     # A release added later is used on the next request.
     coll.versions = ["v1.1", "v1.2", "v1.3"]
@@ -189,3 +187,43 @@ async def test_phonon_version_query_defaults_to_latest():
     # Nothing is versioned yet: no restriction.
     op = PhononVersionQuery(collection=_FakeCollection([]))
     assert await op.query(version=None) == {"criteria": {}}
+
+
+@pytest.mark.asyncio
+async def test_phonon_version_query_matches_stored_versions_ignoring_case():
+    op = PhononVersionQuery(collection=_FakeCollection(["v1.1", "v1.2", "bogus"]))
+
+    expected = {"criteria": {"version": {"$in": ["v1.2"]}}}
+    for requested in ("v1.2", "V1.2", "1.2", " v1.2 "):
+        assert await op.query(version=requested) == expected
+    assert await op.query(version="V1.2, 1.1") == {
+        "criteria": {"version": {"$in": ["v1.2", "v1.1"]}}
+    }
+
+
+@pytest.mark.asyncio
+async def test_phonon_version_query_rejects_unknown_versions():
+    op = PhononVersionQuery(collection=_FakeCollection(["v1.1", "v1.2"]))
+
+    for requested in ("bogus", "v9.9", "v1.1, bogus"):
+        with pytest.raises(HTTPException) as exc_info:
+            await op.query(version=requested)
+        assert exc_info.value.status_code == 422
+
+    with pytest.raises(HTTPException) as exc_info:
+        await op.query(version="bogus, v9.9")
+    assert exc_info.value.detail == (
+        "Unknown value(s): 'bogus', 'v9.9'. Known versions: 'v1.1', 'v1.2'"
+    )
+
+
+@pytest.mark.asyncio
+async def test_phonon_version_query_without_collection_checks_format_only():
+    op = PhononVersionQuery()
+
+    assert await op.query(version="v9.9") == {
+        "criteria": {"version": {"$in": ["v9.9"]}}
+    }
+    with pytest.raises(HTTPException) as exc_info:
+        await op.query(version="bogus")
+    assert exc_info.value.status_code == 422
