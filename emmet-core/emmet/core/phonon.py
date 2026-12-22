@@ -126,8 +126,6 @@ class PhononQpointType(ValueEnum):
     PATH = "path"
 
 
-# Frequencies below this, in THz, count as imaginary
-IMAGINARY_FREQUENCY_THRESHOLD = -0.1
 # Temperatures, in K, of `PhononThermoGrid`
 THERMO_GRID_TEMPERATURES = tuple(float(t) for t in range(0, 1001, 50))
 
@@ -589,156 +587,69 @@ class PhononBS(BandStructure):
         return cls(**phonopy_bandstructure, **kwargs)
 
 
-def _trapezoid_weights(x: np.ndarray) -> np.ndarray:
-    """Weights `w` such that `sum(w * y)` is the trapezoidal integral of `y` over `x`."""
-    weights = np.zeros(len(x))
-    if len(x) > 1:
-        steps = np.diff(x)
-        weights[:-1] += steps / 2
-        weights[1:] += steps / 2
-    return weights
-
-
-def _mean_positive_frequency(
-    frequencies: np.ndarray, densities: np.ndarray
-) -> float | None:
-    """Mean of the positive frequencies, weighted by `densities`; None without weight."""
-    weights = _trapezoid_weights(frequencies) * densities * (frequencies > 0)
-    total = weights.sum()
-    return float((weights * frequencies).sum() / total) if total > 0 else None
-
-
-def _qpoint_type(
-    qpoint: np.ndarray, labelled: list[np.ndarray], tol: float = 1e-5
-) -> PhononQpointType:
-    """Whether a q-point, in direct coordinates, is Gamma, a labelled point, or on the path."""
-    if np.all(np.abs(qpoint - np.rint(qpoint)) < tol):
-        return PhononQpointType.GAMMA
-    if any(np.all(np.abs(qpoint - point) < tol) for point in labelled):
-        return PhononQpointType.HIGH_SYMMETRY
-    return PhononQpointType.PATH
-
-
-def derived_phonon_properties(
-    dos: PhononDOS | None = None,
-    bandstructure: PhononBS | None = None,
-    structure: Structure | None = None,
+def phonopy_thermal_properties(
+    thermal_properties_file: FSPathType,
+    nsites: int,
     phonon_stability_class: PhononStabilityClass | str | None = None,
-    supercell_matrix: Matrix3D | None = None,
-    incar: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Properties of `PhononBSDOSTask` that are computed from the phonon data.
+    """Thermodynamic fields of `PhononBSDOSTask` from a phonopy thermal properties file.
 
-    Each property is None when its inputs are missing. The thermodynamic properties
-    are None unless `phonon_stability_class` is real_frequencies.
+    The file has the lists `temperatures`, `free_energy`, `entropy` and `heat_capacity`
+    (and `internal_energy` in its `thermal_properties` entries), per mole of unit cells,
+    with energies in kJ/mol and entropy and heat capacity in J/(K mol). The values are
+    divided by `nsites`, the number of sites of the unit cell. The zero-point energy is
+    the free energy at 0 K.
 
     Args:
-        dos: phonon DOS on a mesh over the full Brillouin zone
-        bandstructure: band structure on the latimer_munro high-symmetry path
-        structure: structure of the DOS and band structure
-        phonon_stability_class: stability class of the band structure
-        supercell_matrix: supercell matrix relative to `structure`
-        incar: VASP INCAR of the supercell calculations
+        thermal_properties_file: the file, gzipped or not
+        nsites: number of sites of the unit cell the file was computed for
+        phonon_stability_class: the fields are None unless this is real_frequencies
 
     Returns:
-        dict of the computed fields of `PhononBSDOSTask` to their values
+        dict of `zero_point_energy`, `entropy_300K`, `heat_capacity_300K`,
+        `free_energy_300K` and `thermo_grid`; all None if the structure is not stable.
+
+    Raises:
+        ValueError: if the file lacks 0 K, 300 K, or a temperature of the grid.
     """
     props: dict[str, Any] = {
-        "imaginary_dos_fraction": None,
-        "mean_phonon_frequency": None,
-        "min_element_mean_phonon_frequency": None,
-        "lowest_optical_frequency_gamma": None,
-        "min_frequency_qpoint_type": None,
-        "nsites_supercell": None,
-        "is_hubbard": None,
-        "is_spin_polarized": None,
         "zero_point_energy": None,
         "entropy_300K": None,
         "heat_capacity_300K": None,
         "free_energy_300K": None,
         "thermo_grid": None,
     }
-
-    if dos is not None and dos.frequencies:
-        frequencies = np.asarray(dos.frequencies, dtype=float)
-        densities = np.asarray(dos.densities, dtype=float)
-        weights = _trapezoid_weights(frequencies) * densities
-        if (total := weights.sum()) > 0:
-            props["imaginary_dos_fraction"] = float(
-                weights[frequencies < IMAGINARY_FREQUENCY_THRESHOLD].sum() / total
-            )
-        props["mean_phonon_frequency"] = _mean_positive_frequency(
-            frequencies, densities
-        )
-
-        if dos.projected_densities and structure is not None:
-            by_element: dict[str, np.ndarray] = {}
-            for site, projected in zip(structure, dos.projected_densities):
-                element = site.species_string
-                by_element[element] = by_element.get(element, 0) + np.asarray(
-                    projected, dtype=float
-                )
-            means = [
-                mean
-                for projected in by_element.values()
-                if (mean := _mean_positive_frequency(frequencies, projected))
-                is not None
-            ]
-            props["min_element_mean_phonon_frequency"] = min(means) if means else None
-
-    if bandstructure is not None and bandstructure.frequencies:
-        bands = np.asarray(bandstructure.frequencies, dtype=float)  # (band, q)
-        qpoints = np.asarray(bandstructure.qpoints, dtype=float)
-        gamma = np.all(np.abs(qpoints - np.rint(qpoints)) < 1e-5, axis=1)
-        if gamma.any() and bands.shape[0] > 3:
-            props["lowest_optical_frequency_gamma"] = float(
-                np.sort(bands[:, gamma], axis=0)[3].min()
-            )
-        if bandstructure.labels_dict:
-            labelled = [
-                np.asarray(p, dtype=float) for p in bandstructure.labels_dict.values()
-            ]
-            lowest = bands.min(axis=0)  # per q-point
-            candidates = np.flatnonzero(lowest <= lowest.min() + 1e-4)
-            types = {_qpoint_type(qpoints[i], labelled) for i in candidates}
-            props["min_frequency_qpoint_type"] = next(
-                t for t in PhononQpointType if t in types
-            )
-
-    if supercell_matrix is not None and structure is not None:
-        props["nsites_supercell"] = int(
-            round(abs(np.linalg.det(np.asarray(supercell_matrix, dtype=float))))
-            * len(structure)
-        )
-
-    if incar is not None:
-        props["is_hubbard"] = bool(incar.get("LDAU", False))
-        props["is_spin_polarized"] = int(incar.get("ISPIN", 1)) == 2
-
-    stable = phonon_stability_class is not None and (
+    if phonon_stability_class is None or (
         PhononStabilityClass(phonon_stability_class)
-        == PhononStabilityClass.REAL_FREQUENCIES
-    )
-    if stable and dos is not None and dos.frequencies and structure is not None:
-        pmg_dos = PhononDosObject(frequencies=dos.frequencies, densities=dos.densities)
-        nsites = len(structure)
-        temperatures = list(THERMO_GRID_TEMPERATURES)
-        grid = PhononThermoGrid(
-            temperatures=temperatures,
-            entropy=[pmg_dos.entropy(t) / nsites for t in temperatures],
-            heat_capacity=[pmg_dos.cv(t) / nsites for t in temperatures],
-            free_energy=[
-                pmg_dos.helmholtz_free_energy(t) / nsites / 1000 for t in temperatures
-            ],
-        )
-        props.update(
-            thermo_grid=grid,
-            zero_point_energy=pmg_dos.zero_point_energy() / nsites / 1000,
-            entropy_300K=pmg_dos.entropy(300) / nsites,
-            heat_capacity_300K=pmg_dos.cv(300) / nsites,
-            free_energy_300K=pmg_dos.helmholtz_free_energy(300) / nsites / 1000,
-        )
+        != PhononStabilityClass.REAL_FREQUENCIES
+    ):
+        return props
 
+    with zopen(Path(thermal_properties_file), "rt") as f:
+        data = yaml.safe_load(f)
+    by_temperature = {
+        float(entry["temperature"]): entry for entry in data["thermal_properties"]
+    }
+    wanted = [*THERMO_GRID_TEMPERATURES, 300.0]
+    if missing := [t for t in wanted if t not in by_temperature]:
+        raise ValueError(f"Temperatures {missing} are not in {thermal_properties_file}")
+
+    def per_atom(temperature: float, quantity: str) -> float:
+        return float(by_temperature[temperature][quantity]) / nsites
+
+    temperatures = list(THERMO_GRID_TEMPERATURES)
+    props.update(
+        zero_point_energy=per_atom(0.0, "free_energy"),
+        entropy_300K=per_atom(300.0, "entropy"),
+        heat_capacity_300K=per_atom(300.0, "heat_capacity"),
+        free_energy_300K=per_atom(300.0, "free_energy"),
+        thermo_grid=PhononThermoGrid(
+            temperatures=temperatures,
+            entropy=[per_atom(t, "entropy") for t in temperatures],
+            heat_capacity=[per_atom(t, "heat_capacity") for t in temperatures],
+            free_energy=[per_atom(t, "free_energy") for t in temperatures],
+        ),
+    )
     return props
 
 
@@ -947,35 +858,35 @@ class PhononBSDOSTask(StructureMetadata):
 
     imaginary_dos_fraction: float | None = Field(
         None,
-        description="Fraction of the integrated phonon DOS at frequencies below -0.1 THz. The DOS is "
-        "sampled on a mesh over the full Brillouin zone.",
+        description="Integral of the phonon DOS below -0.1 THz, divided by the integral over all "
+        "frequencies.",
     )
 
     mean_phonon_frequency: float | None = Field(
         None,
-        description="Mean of the positive phonon frequencies in THz, weighted by the phonon DOS.",
+        description="Mean phonon frequency in THz, weighted by the phonon DOS. None if "
+        "phonon_stability_class is not real_frequencies.",
     )
 
     min_element_mean_phonon_frequency: float | None = Field(
         None,
-        description="Lowest of the per-element mean phonon frequencies in THz. The mean of an element "
-        "is weighted by its projected phonon DOS, over positive frequencies.",
+        description="The mean phonon frequency in THz is calculated for each element from its "
+        "projected DOS, and the smallest of these values is stored. It shows how soft the vibrations "
+        "of the softest element are, which the overall mean can hide. None if "
+        "phonon_stability_class is not real_frequencies.",
     )
 
     lowest_optical_frequency_gamma: float | None = Field(
         None,
-        description="Fourth-lowest phonon frequency at Gamma in THz, on the latimer_munro "
-        "high-symmetry path: the lowest optical mode. With several Gamma points on the path "
-        "(e.g., approached from different directions with non-analytical correction), the lowest "
-        "value. None for structures with one site.",
+        description="Lowest optical phonon frequency in THz over the Gamma points of the "
+        "latimer_munro band structure. Imaginary frequencies are negative. None if no optical mode "
+        "at Gamma is below -0.1 THz.",
     )
 
     min_frequency_qpoint_type: PhononQpointType | None = Field(
         None,
-        description="Where the lowest phonon frequency on the latimer_munro high-symmetry path lies: "
-        "gamma, another labelled high-symmetry point, or elsewhere on the path. If several q-points "
-        "are within 1e-4 THz of the lowest frequency, gamma comes first, then high_symmetry, then "
-        "path. None if the band structure has no high-symmetry labels.",
+        description="Where the lowest frequency on the latimer_munro path lies, gamma, "
+        "high_symmetry, or path. None if min_frequency is not below -0.1 THz.",
     )
 
     nsites_supercell: int | None = Field(
@@ -1198,20 +1109,22 @@ class PhononBSDOSDoc(PhononBSDOSTask):
         epsilon_static_and_born_file: FSPathType | None = None,
         phonopy_output_file: FSPathType | None = None,
         incar_file: FSPathType | None = None,
-        derived_bandstructure: PhononBS | None = None,
+        thermal_properties_file: FSPathType | None = None,
         **kwargs,
     ) -> Self:
         """
         Create a PhononBSDOSDoc from a list of explicit Phonopy/Pheasy file paths.
 
-        The fields returned by `derived_phonon_properties` are computed from the parsed
-        data, unless passed in `kwargs`.
+        The VASP flags are read from `incar_file` and the thermodynamic fields from
+        `thermal_properties_file`, unless passed in `kwargs`.
 
         Parameters
         -----------
-        incar_file (FSPathType or None) : VASP INCAR of the supercell calculations
-        derived_bandstructure (PhononBS or None) : band structure on the latimer_munro
-            path, for the derived properties. Defaults to the parsed band structure.
+        incar_file (FSPathType or None) : VASP INCAR of the supercell calculations,
+            for `is_hubbard` (LDAU) and `is_spin_polarized` (ISPIN = 2)
+        thermal_properties_file (FSPathType or None) : phonopy thermal properties of
+            the structure, see `phonopy_thermal_properties`. Without it, the
+            thermodynamic fields are None.
         """
 
         try:
@@ -1301,20 +1214,19 @@ class PhononBSDOSDoc(PhononBSDOSTask):
                 }
             )
 
-        incar = None
+        derived: dict[str, Any] = {}
         if incar_file:
-            incar = dict(Incar.from_file(incar_file))
-        derived = derived_phonon_properties(
-            dos=cls_config.get("phonon_dos"),
-            bandstructure=derived_bandstructure
-            or cls_config.get("phonon_bandstructure"),
-            structure=cls_config["structure"],
-            phonon_stability_class=kwargs.get("phonon_stability_class"),
-            supercell_matrix=kwargs.get(
-                "supercell_matrix", cls_config.get("supercell_matrix")
-            ),
-            incar=incar,
-        )
+            incar = Incar.from_file(incar_file)
+            derived["is_hubbard"] = bool(incar.get("LDAU", False))
+            derived["is_spin_polarized"] = int(incar.get("ISPIN", 1)) == 2
+        if thermal_properties_file:
+            derived.update(
+                phonopy_thermal_properties(
+                    thermal_properties_file,
+                    len(cls_config["structure"]),
+                    kwargs.get("phonon_stability_class"),
+                )
+            )
         cls_config.update({k: v for k, v in derived.items() if k not in kwargs})
 
         return cls.from_structure(cls_config["structure"], **cls_config, **kwargs)

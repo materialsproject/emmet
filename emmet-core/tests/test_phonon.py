@@ -20,8 +20,9 @@ from emmet.core.phonon import (
     PhononDOS,
     PhononQpointType,
     PhononStabilityClass,
-    derived_phonon_properties,
+    PhononThermoGrid,
     phonon_version_key,
+    phonopy_thermal_properties,
 )
 from emmet.core.testing_utils import assert_schemas_equal
 
@@ -158,15 +159,14 @@ def test_arrow(tmp_dir, legacy_ph_task):
         no_nac_reason="no_dielectric_run",
         enlarged_supercell_used=True,
         version="v1.2",
-    )
-    ph_doc = ph_doc.model_copy(
-        update=derived_phonon_properties(
-            ph_doc.phonon_dos,
-            ph_doc.phonon_bandstructure,
-            ph_doc.structure,
-            "real_frequencies",
-            incar={"LDAU": True, "ISPIN": 2},
-        )
+        min_frequency_qpoint_type="gamma",
+        is_hubbard=True,
+        thermo_grid=PhononThermoGrid(
+            temperatures=[0.0, 50.0],
+            entropy=[0.0, 1.0],
+            heat_capacity=[0.0, 2.0],
+            free_energy=[5.0, 4.0],
+        ),
     )
     arrow_struct = pa.scalar(
         ph_doc.model_dump(context={"format": "arrow"}), type=arrowize(PhononBSDOSDoc)
@@ -186,9 +186,9 @@ def test_arrow(tmp_dir, legacy_ph_task):
     assert test_arrow_doc.no_nac_reason is NoNacReason.NO_DIELECTRIC_RUN
     assert test_arrow_doc.enlarged_supercell_used is True
     assert test_arrow_doc.version == "v1.2"
-    assert test_arrow_doc.thermo_grid == ph_doc.thermo_grid
-    assert test_arrow_doc.min_frequency_qpoint_type is ph_doc.min_frequency_qpoint_type
+    assert test_arrow_doc.min_frequency_qpoint_type is PhononQpointType.GAMMA
     assert test_arrow_doc.is_hubbard is True
+    assert test_arrow_doc.thermo_grid == ph_doc.thermo_grid
 
     # test primitive structure caching
     assert test_arrow_doc.phonon_bandstructure._primitive_structure is None
@@ -260,49 +260,60 @@ def test_phonon_version_key_rejects_malformed(bad):
         phonon_version_key(bad)
 
 
-def test_derived_phonon_properties(legacy_ph_task):
-    doc = PhononBSDOSDoc.migrate_fields(**deepcopy(legacy_ph_task))
-    dos, bs, structure = doc.phonon_dos, doc.phonon_bandstructure, doc.structure
-    nsites = len(structure)
+def _thermal_properties_file(directory, nsites=2, t_max=1000) -> str:
+    """Thermal properties per mole of cells with `nsites` sites, every 10 K up to `t_max`."""
+    import gzip
+    import json
+    from pathlib import Path
 
-    props = derived_phonon_properties(
-        dos,
-        bs,
-        structure,
-        "real_frequencies",
-        supercell_matrix=[[2, 0, 0], [0, 2, 0], [0, 0, 2]],
-        incar={"LDAU": False, "ISPIN": 2},
+    entries = [
+        {
+            "temperature": float(t),
+            "free_energy": nsites * (5 - t / 100),
+            "entropy": 10 * nsites * t / 1000,
+            "heat_capacity": 2 * nsites * t / 1000,
+        }
+        for t in range(0, t_max + 1, 10)
+    ]
+    path = Path(directory) / f"thermal_properties_{t_max}.yaml.gz"
+    with gzip.open(path, "wt") as f:
+        json.dump({"thermal_properties": entries}, f)  # JSON is YAML
+    return str(path)
+
+
+def test_phonopy_thermal_properties(tmp_path):
+    path = _thermal_properties_file(tmp_path)
+
+    props = phonopy_thermal_properties(path, 2, "real_frequencies")
+    # values are per atom of the 2-atom cell
+    assert props["entropy_300K"] == pytest.approx(10 * 300 / 1000)
+    assert props["heat_capacity_300K"] == pytest.approx(2 * 300 / 1000)
+    assert props["free_energy_300K"] == pytest.approx(5 - 3.0)
+    assert props["zero_point_energy"] == pytest.approx(5.0)
+    assert len(props["thermo_grid"].temperatures) == 21
+    assert props["thermo_grid"].free_energy[0] == props["zero_point_energy"]
+
+    assert all(
+        v is None for v in phonopy_thermal_properties(path, 2, "imag_optical").values()
     )
+    with pytest.raises(ValueError, match="not in"):
+        phonopy_thermal_properties(
+            _thermal_properties_file(tmp_path, t_max=200), 2, "real_frequencies"
+        )
 
-    freqs, dens = np.array(dos.frequencies), np.array(dos.densities)
-    positive = freqs > 0
-    assert props["mean_phonon_frequency"] == pytest.approx(
-        np.trapezoid(freqs[positive] * dens[positive], freqs[positive])
-        / np.trapezoid(dens[positive], freqs[positive]),
-        rel=1e-2,
+
+def test_from_phonopy_pheasy_files_reads_incar_and_thermal(tmp_path, legacy_ph_task):
+    structure = PhononBSDOSDoc.migrate_fields(**deepcopy(legacy_ph_task)).structure
+    structure.to(filename=str(tmp_path / "POSCAR"), fmt="poscar")
+    (tmp_path / "INCAR").write_text("ISPIN = 2\nLDAU = True\n")
+
+    doc = PhononBSDOSDoc.from_phonopy_pheasy_files(
+        structure_file=tmp_path / "POSCAR",
+        incar_file=tmp_path / "INCAR",
+        thermal_properties_file=_thermal_properties_file(
+            tmp_path, nsites=len(structure)
+        ),
+        phonon_stability_class="real_frequencies",
     )
-    assert 0 <= props["imaginary_dos_fraction"] <= 1
-
-    qpoints = np.array(bs.qpoints)
-    gamma = np.all(np.abs(qpoints - np.rint(qpoints)) < 1e-5, axis=1)
-    assert props["lowest_optical_frequency_gamma"] == pytest.approx(
-        np.sort(np.array(bs.frequencies)[:, gamma], axis=0)[3].min()
-    )
-    assert isinstance(props["min_frequency_qpoint_type"], PhononQpointType)
-    assert props["nsites_supercell"] == 8 * nsites
-    assert props["is_hubbard"] is False and props["is_spin_polarized"] is True
-
-    pmg_dos = PmgPhononDos(dos.frequencies, dos.densities)
-    assert props["entropy_300K"] == pytest.approx(pmg_dos.entropy(300) / nsites)
-    assert props["zero_point_energy"] == pytest.approx(
-        pmg_dos.zero_point_energy() / nsites / 1000
-    )
-    grid = props["thermo_grid"]
-    assert grid.temperatures[0] == 0 and grid.temperatures[-1] == 1000
-    assert len(grid.temperatures) == len(grid.entropy) == 21
-    assert grid.free_energy[0] == pytest.approx(props["zero_point_energy"])
-
-    # thermodynamic properties only for dynamically stable structures
-    unstable = derived_phonon_properties(dos, bs, structure, "imag_optical")
-    assert unstable["thermo_grid"] is None and unstable["entropy_300K"] is None
-    assert unstable["mean_phonon_frequency"] == props["mean_phonon_frequency"]
+    assert doc.is_hubbard is True and doc.is_spin_polarized is True
+    assert doc.entropy_300K == pytest.approx(10 * 300 / 1000)
