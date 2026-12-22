@@ -26,7 +26,7 @@ botocore==1.44.23
     # via
     #   boto3
     #   s3transfer
-bracex==3.2.4
+bracex==3.4
     # via wcmatch
 bytecode==0.19.2
     # via ddtrace
@@ -473,7 +473,7 @@ virtualenv==21.17.4
     # via pre-commit
 watchdog==7.1.1
     # via mkdocs
-wcmatch==13.0
+wcmatch==13.0.2
     # via mkdocs-awesome-pages-plugin
 wrapt==2.5.2
     # via ddtrace

@@ -14,7 +14,7 @@ bibtexparser==2.1.0
     # via pymatgen-core
 blake3==1.0.12
     # via emmet-core
-bracex==3.2.4
+bracex==3.4
     # via wcmatch
 certifi==2026.11.20
     # via requests
@@ -435,5 +435,5 @@ virtualenv==21.17.4
     # via pre-commit
 watchdog==7.1.1
     # via mkdocs
-wcmatch==13.0
+wcmatch==13.0.2
     # via mkdocs-awesome-pages-plugin
