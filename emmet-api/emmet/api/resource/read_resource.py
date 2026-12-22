@@ -1,7 +1,6 @@
 from inspect import signature
 from typing import Any
 
-import orjson
 from fastapi import HTTPException, Request, Response
 from fastapi.encoders import jsonable_encoder
 from pymongo.errors import NetworkTimeout, PyMongoError
@@ -14,6 +13,7 @@ from emmet.api.resource.utils import (
     generate_query_pipeline,
 )
 from emmet.api.utils import STORE_PARAMS, merge_queries, serialization_helper
+from emmet.core.utils import json_dumps
 
 
 class ReadOnlyResource(CollectionResource):
@@ -34,7 +34,7 @@ class ReadOnlyResource(CollectionResource):
     ):
         """
         Args:
-            disable_validation: Whether to use ORJSON and provide a direct FastAPI response.
+            disable_validation: Whether to skip response validation and provide a direct FastAPI response.
                 Note this will disable auto JSON serialization and response validation with the
                 provided model.
             enable_default_search: Enable default endpoint search behavior.
@@ -140,7 +140,7 @@ class ReadOnlyResource(CollectionResource):
 
             if self.disable_validation:
                 response = Response(
-                    orjson.dumps(response_payload, default=serialization_helper)
+                    json_dumps(response_payload, default=serialization_helper)
                 )
 
                 if self.header_processor is not None:

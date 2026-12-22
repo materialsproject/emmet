@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import copy
+import dataclasses
 import datetime
 import hashlib
 import inspect
+import json
 import logging
+import math
+import uuid
 from enum import Enum
 from importlib import import_module
 from itertools import groupby
@@ -460,6 +464,61 @@ def jsanitize(obj, strict=False, allow_bson=False):
         return obj.__str__()
 
     return jsanitize(obj.as_dict(), strict=strict, allow_bson=allow_bson)
+
+
+def _json_default(obj: Any, default: Callable[[Any], Any] | None) -> Any:
+    """Serialize types that `json` does not handle natively."""
+    match obj:
+        case datetime.datetime() | datetime.date() | datetime.time():
+            return obj.isoformat()
+        case Enum():
+            return obj.value
+        case uuid.UUID():
+            return str(obj)
+        case _ if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
+            return {f.name: getattr(obj, f.name) for f in dataclasses.fields(obj)}
+        case _ if default is not None:
+            return default(obj)
+        case _:
+            raise TypeError(
+                f"Object of type {type(obj).__name__} is not JSON serializable"
+            )
+
+
+def _replace_non_finite(obj: Any) -> Any:
+    """Recursively replace NaN and infinite floats with `None`."""
+    match obj:
+        case float() if not math.isfinite(obj):
+            return None
+        case dict():
+            return {k: _replace_non_finite(v) for k, v in obj.items()}
+        case list() | tuple():
+            return [_replace_non_finite(v) for v in obj]
+        case _:
+            return obj
+
+
+def json_dumps(obj: Any, default: Callable[[Any], Any] | None = None) -> str:
+    """Serialize `obj` to compact JSON, writing NaN and infinity as `null`.
+
+    Serializes `datetime`, `date`, `time`, `Enum`, `UUID` and dataclass
+    instances. Other unsupported types are passed to `default`.
+    """
+    kwargs: dict[str, Any] = {
+        "separators": (",", ":"),
+        "ensure_ascii": False,
+        "allow_nan": False,
+    }
+    try:
+        return json.dumps(obj, default=lambda o: _json_default(o, default), **kwargs)
+    except ValueError as exc:
+        if "Out of range float" not in str(exc):
+            raise
+    return json.dumps(
+        _replace_non_finite(obj),
+        default=lambda o: _replace_non_finite(_json_default(o, default)),
+        **kwargs,
+    )
 
 
 def utcnow() -> datetime.datetime:

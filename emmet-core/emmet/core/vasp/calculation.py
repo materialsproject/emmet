@@ -11,8 +11,9 @@ from hashlib import md5
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, NotRequired, TypedDict
 
+import json
+
 import numpy as np
-import orjson
 from monty.io import zopen
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
@@ -186,8 +187,8 @@ class PotcarSpec(BaseModel):
             with zopen(file_path, "rt") as psf:
                 try:
                     # POTCAR spec is a model-dumped list of PotcarSpec
-                    return [cls(**ps) for ps in orjson.loads(psf.read())]
-                except orjson.JSONDecodeError:
+                    return [cls(**ps) for ps in json.loads(psf.read())]
+                except json.JSONDecodeError:
                     # POTCAR spec is a pymatgen-style newline-delimited list of symbols
                     return [cls(titel=symb) for symb in psf.read().splitlines()]  # type: ignore[arg-type,call-arg]
         return cls.from_potcar(VaspPotcar.from_file(str(file_path)))

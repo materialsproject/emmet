@@ -4,9 +4,11 @@ from itertools import chain
 from typing import Annotated, Any, TypeVar, TypedDict
 from collections.abc import ValuesView
 
-import orjson
+import json
+
 from pydantic import BeforeValidator, TypeAdapter, WrapSerializer
 from emmet.core.io.pymatgen import PhaseDiagram
+from emmet.core.utils import json_dumps
 
 from emmet.core.types.pymatgen_types.computed_entries_adapter import (
     TypedCEDataDict,
@@ -104,7 +106,7 @@ def phase_diagram_serializer(phase_diagram, nxt, info) -> dict[str, Any]:
     format = info.context.get("format") if info.context else None
     if format == "arrow":
         phase_diagram_serde(
-            default_serialized_object, mode=Mode.SHRED, serde_fn=orjson.dumps
+            default_serialized_object, mode=Mode.SHRED, serde_fn=json_dumps
         )
 
     return default_serialized_object
@@ -119,7 +121,7 @@ def phase_diagram_deserializer(value) -> PhaseDiagram:
             key in value["computed_data"]
             for key in ["el_refs_elements", "el_refs_entries"]
         ):
-            phase_diagram_serde(value, mode=Mode.STITCH, serde_fn=orjson.loads)
+            phase_diagram_serde(value, mode=Mode.STITCH, serde_fn=json.loads)
         return PhaseDiagram.from_dict(value)
     return value
 

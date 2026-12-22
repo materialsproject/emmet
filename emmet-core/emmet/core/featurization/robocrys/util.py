@@ -16,7 +16,7 @@ from __future__ import annotations
 from importlib.resources import files
 
 import gzip
-import orjson
+import json
 import re
 from collections import defaultdict
 
@@ -35,7 +35,7 @@ def _get_common_formulas() -> dict[str, str]:
         .open(mode="rb") as file_in
     ):
         with gzip.open(file_in) as f:
-            all_aliases = orjson.loads(f.read())
+            all_aliases = json.loads(f.read())
 
     return {
         k: all_aliases["alias"][i] if all_aliases["alias"][i] is not None else k

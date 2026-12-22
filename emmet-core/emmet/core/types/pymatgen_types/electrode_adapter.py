@@ -2,7 +2,8 @@ from collections.abc import Callable
 from itertools import chain
 from typing import Annotated, Any, TypeVar, TypedDict
 
-import orjson
+import json
+
 from pydantic import BeforeValidator, TypeAdapter, WrapSerializer
 from emmet.core.io.pymatgen import (
     ConversionElectrode,
@@ -12,6 +13,7 @@ from emmet.core.io.pymatgen import (
 )
 
 from emmet.core.types.enums import BatteryType
+from emmet.core.utils import json_dumps
 from emmet.core.types.pymatgen_types.balanced_reaction_adapter import (
     TypedBalancedReactionDict,
 )
@@ -194,7 +196,7 @@ def electrode_object_serializer(electrode_object, nxt, info) -> dict[str, Any]:
     format = info.context.get("format") if info.context else None
     if format == "arrow":
         electrode_object_energy_adjustments_serde(
-            default_serialized_object, battery_type, orjson.dumps
+            default_serialized_object, battery_type, json_dumps
         )
 
     return default_serialized_object
@@ -269,7 +271,7 @@ def electrode_object_deserializer(
             ]
         ):
             eo = _deserialize_electrode_object_entries(eo, battery_type)
-            electrode_object_energy_adjustments_serde(eo, battery_type, orjson.loads)
+            electrode_object_energy_adjustments_serde(eo, battery_type, json.loads)
 
         eo["voltage_pairs"] = walk_voltage_pairs(eo["voltage_pairs"], battery_type)
 

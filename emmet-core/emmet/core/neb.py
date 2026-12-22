@@ -5,8 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast, Self
 
+import json
+
 import numpy as np
-import orjson
 from monty.os.path import zpath
 from pydantic import (
     BaseModel,
@@ -28,7 +29,7 @@ from emmet.core.tasks import (
 from emmet.core.types.enums import ValueEnum, VaspObject
 from emmet.core.types.pymatgen_types.structure_adapter import StructureType
 from emmet.core.types.typing import DateTimeType, NullableDateTimeType
-from emmet.core.utils import arrow_incompatible, type_override
+from emmet.core.utils import arrow_incompatible, json_dumps, type_override
 from emmet.core.vasp.calculation import Calculation, CalculationInput
 from emmet.core.vasp.task_valid import TaskState
 
@@ -329,13 +330,13 @@ class NebIntermediateImagesDoc(BaseModel):
 
         format = info.context.get("format") if info.context else None
         if format == "arrow":
-            return orjson.dumps(default_serialized_object)
+            return json_dumps(default_serialized_object)
 
         return default_serialized_object
 
     @field_validator("objects", mode="before")
     def objects_deserializer(cls, d):
-        return orjson.loads(d) if isinstance(d, str) else d
+        return json.loads(d) if isinstance(d, str) else d
 
     @classmethod
     def from_directory(
