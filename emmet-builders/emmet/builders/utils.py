@@ -191,7 +191,6 @@ def query_open_data(
     from gzip import GzipFile
     from io import BytesIO
 
-    import orjson
     from monty.serialization import MontyDecoder
 
     try:
@@ -204,7 +203,7 @@ def query_open_data(
         if monty_decode:
             result = MontyDecoder().decode(content)
         else:
-            result = orjson.loads(content)
+            result = json.loads(content)
         return result
 
     try:
@@ -217,7 +216,7 @@ def query_open_data(
 
         try:
             result = decode(content, monty_decode)
-        except (orjson.JSONDecodeError, json.JSONDecodeError):
+        except (json.JSONDecodeError, UnicodeDecodeError):
             try:
                 with GzipFile(fileobj=BytesIO(content), mode="r") as gzipfile_nested:
                     result = decode(gzipfile_nested.read(), monty_decode)

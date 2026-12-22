@@ -1,6 +1,5 @@
 from typing import Any
 
-import orjson
 from fastapi import HTTPException, Request, Response
 from pymongo.errors import NetworkTimeout, PyMongoError
 
@@ -9,6 +8,7 @@ from emmet.api.query_operator import QueryOperator
 from emmet.api.resource import CollectionResource
 from emmet.api.resource.utils import attach_query_ops
 from emmet.api.utils import STORE_PARAMS, merge_queries, serialization_helper
+from emmet.core.utils import json_dumps
 
 
 class AggregationResource(CollectionResource):
@@ -81,7 +81,7 @@ class AggregationResource(CollectionResource):
                 "meta": {**meta.model_dump(), **operator_meta},
             }
             response = Response(
-                orjson.dumps(response_payload, default=serialization_helper),
+                json_dumps(response_payload, default=serialization_helper),
                 media_type="application/json",
             )
 

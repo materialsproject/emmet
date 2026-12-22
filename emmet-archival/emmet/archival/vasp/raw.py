@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import orjson
+import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from typing import TYPE_CHECKING
@@ -84,12 +84,13 @@ class RawArchive(FileArchiveBase):
 
         # Note that to accommodate both validation and TaskDoc, we need to
         # store the LEXCH kwarg here
-        return orjson.dumps(
+        return json.dumps(
             [
                 {**p.model_dump(), "lexch": pot_obj[i].LEXCH}
                 for i, p in enumerate(PotcarSpec.from_potcar(pot_obj))
-            ]
-        )
+            ],
+            separators=(",", ":"),
+        ).encode("utf-8")
 
     @classmethod
     def from_directory(cls, calc_dir: str | Path) -> Self:
@@ -269,7 +270,7 @@ class RawArchive(FileArchiveBase):
                                     titel=ps["titel"],
                                     lexch=ps["lexch"],
                                 )
-                                for ps in orjson.loads(data)
+                                for ps in json.loads(data)
                             ]
                         elif fname == "poscar":
                             vasp_io["user_input"]["structure"] = Structure.from_str(

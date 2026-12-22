@@ -1,5 +1,5 @@
 import h5py
-import orjson
+import json
 from monty.io import zopen
 
 from emmet.archival.utils import zpath
@@ -22,7 +22,7 @@ def test_from_directory(tmp_dir, test_dir):
                     )
 
                 if "POTCAR" in fname:
-                    potcar_data = orjson.loads(RawArchive._readout(f[calc_type], fname))
+                    potcar_data = json.loads(RawArchive._readout(f[calc_type], fname))
                     assert isinstance(potcar_data, list)
                     assert all(
                         isinstance(potcar_spec, dict)

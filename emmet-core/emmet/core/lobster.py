@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 import time
 import json
-import orjson
 from pathlib import Path
 from typing import TYPE_CHECKING, Self
 
@@ -33,7 +32,7 @@ from emmet.core.io.pymatgen import (
 )
 
 from emmet.core.structure import StructureMetadata
-from emmet.core.utils import arrow_incompatible
+from emmet.core.utils import arrow_incompatible, json_dumps
 from emmet.core.types.typing import DateTimeType
 
 try:
@@ -404,7 +403,6 @@ class CondensedBondingAnalysis(BaseModel):
 
                 filename = dir_name / f"condensed_bonding_analysis_{which_bonds}"
                 with open(f"{filename}.json", "w") as fp:
-                    # fp.write(orjson.dumps(analyse.condensed_bonding_analysis))
                     fp.write(json.dumps(analyse.condensed_bonding_analysis))
                 with open(f"{filename}.txt", "w") as fp:
                     fp.write("\n".join(describe.text))
@@ -988,11 +986,11 @@ class LobsterTaskDocument(StructureMetadata):
 
                 for obj in data:
                     file.write(
-                        orjson.dumps(
+                        json_dumps(
                             jsanitize(
                                 obj, allow_bson=False, strict=True, enum_values=True
                             )
-                        )
+                        ).encode("UTF-8")
                         + "\n".encode("UTF-8")
                     )
                 del data
@@ -1027,7 +1025,7 @@ class LobsterTaskDocument(StructureMetadata):
                     # Use monty encoder to automatically convert pymatgen
                     # objects and other data json compatible dict format
                     file.write(
-                        orjson.dumps(
+                        json_dumps(
                             {
                                 k: jsanitize(
                                     v,
@@ -1036,7 +1034,7 @@ class LobsterTaskDocument(StructureMetadata):
                                     enum_values=True,
                                 )
                             },
-                        )
+                        ).encode("UTF-8")
                         + "\n".encode("UTF-8")
                     )
 
@@ -1230,7 +1228,7 @@ def read_saved_jsonl(
     lobster_data: dict[str, Any] = {}
     with zopen(filename, "rb") as file:
         for line in file:
-            data = orjson.loads(line)
+            data = json.loads(line)
             if query is None:
                 lobster_data.update(data)
             elif query in data:

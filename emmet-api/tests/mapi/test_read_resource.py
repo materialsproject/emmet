@@ -288,3 +288,34 @@ async def test_invalid_identifier_query_returns_400(mock_database):
     res = client.get("/?" + urlencode({"material_ids": "mp-149, fake-149"}))
     assert res.status_code == 400
     assert "fake-149" in res.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_disable_validation_serializes_nan_and_datetime(mock_database):
+    """Unvalidated responses write NaN as `null` and datetimes as ISO strings."""
+    collection = mock_database["nan_owners"]
+    await collection.insert_many(
+        [
+            {
+                "name": "PersonWithNull",
+                "weight": float("nan"),
+                "last_updated": datetime(2024, 1, 2, 3, 4, 5),
+            }
+        ]
+    )
+    endpoint = ReadOnlyResource(
+        CollectionWithKey(collection=collection, key="name"),
+        Owner,
+        query_operators=[SparseFieldsQuery(model=Owner)],
+        disable_validation=True,
+    )
+    app = FastAPI()
+    app.include_router(endpoint.router)
+    client = TestClient(app)
+
+    res = client.get("/?" + urlencode({"_all_fields": True}))
+    assert res.status_code == 200
+    assert "NaN" not in res.text
+    (doc,) = res.json()["data"]
+    assert doc["weight"] is None
+    assert doc["last_updated"] == "2024-01-02T03:04:05"

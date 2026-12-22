@@ -1,6 +1,7 @@
 from typing import Annotated, Any, TypeVar, NotRequired, TypedDict
 
-import orjson
+import json
+
 from pydantic import (
     BaseModel,
     BeforeValidator,
@@ -24,7 +25,7 @@ from emmet.core.types.typing import (
     format_compound_identifier,
     format_identifier,
 )
-from emmet.core.utils import type_override
+from emmet.core.utils import json_dumps, type_override
 from emmet.core.vasp.calc_types.enums import RunType
 from emmet.core.vasp.calculation import PotcarSpec
 
@@ -220,7 +221,7 @@ def entry_serializer(entry, nxt, info) -> dict[str, Any]:
 
     format = info.context.get("format") if info.context else None
     if format == "arrow":
-        default_serialized_object["energy_adjustments"] = orjson.dumps(
+        default_serialized_object["energy_adjustments"] = json_dumps(
             default_serialized_object["energy_adjustments"]
         )
 
@@ -263,7 +264,7 @@ def entry_deserializer(entry: dict[str, Any] | ComputedEntry | ComputedStructure
             validated_entry: dict[str, Any] = dict(
                 TypeAdapter(entry_type).validate_python(entry_dict)
             )
-            validated_entry["energy_adjustments"] = orjson.loads(
+            validated_entry["energy_adjustments"] = json.loads(
                 validated_entry["energy_adjustments"]
             )
             entry_dict = validated_entry

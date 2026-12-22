@@ -18,11 +18,12 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, overload, TypedDict
 
-import orjson
+import json
+
 from pydantic import BeforeValidator, Field, PlainSerializer, WrapSerializer
 
 from emmet.core.mpid import MPID, AlphaID
-from emmet.core.utils import convert_datetime, utcnow
+from emmet.core.utils import convert_datetime, json_dumps, utcnow
 
 if TYPE_CHECKING:
     from typing import Literal, TypeAlias
@@ -491,7 +492,7 @@ def _ser_json_like(d, default_serializer, info):
 
     format = info.context.get("format") if info.context else None
     if format == "arrow" and default_serialized_object is not None:
-        return orjson.dumps(default_serialized_object).decode()
+        return json_dumps(default_serialized_object)
 
     return default_serialized_object
 
@@ -500,7 +501,7 @@ def _deser_json_like(d):
     """Deserialize a generic JSON-like object from a str or object."""
     if hasattr(d, "as_dict"):
         d = d.as_dict()
-    return orjson.loads(d) if isinstance(d, str | bytes) else d
+    return json.loads(d) if isinstance(d, str | bytes) else d
 
 
 JsonDictType = Annotated[

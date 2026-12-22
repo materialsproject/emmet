@@ -1,5 +1,8 @@
+import dataclasses
 import datetime
 import json
+import uuid
+from enum import Enum
 from pathlib import Path
 
 import numpy as np
@@ -14,6 +17,7 @@ from emmet.core.utils import (
     dynamic_import,
     get_flat_models_from_model,
     get_hash_blocked,
+    json_dumps,
     jsanitize,
     utcnow,
 )
@@ -162,3 +166,67 @@ def test_data_archive(tmp_dir):
         assert DataArchive.extract_obj(archive_path, fname, listify_file) == list(
             test_str
         )
+
+
+class _Color(Enum):
+    RED = "red"
+
+
+@dataclasses.dataclass
+class _Point:
+    x: float
+    when: datetime.date
+
+
+def test_json_dumps_is_compact_and_keeps_non_ascii():
+    assert json_dumps({"a": [1, 2.5, None], "b": "Å"}) == '{"a":[1,2.5,null],"b":"Å"}'
+
+
+def test_json_dumps_writes_non_finite_floats_as_null():
+    out = json_dumps({"a": float("nan"), "b": [float("inf"), -float("inf"), 1.0]})
+    assert out == '{"a":null,"b":[null,null,1.0]}'
+
+
+def test_json_dumps_writes_non_finite_floats_from_default_as_null():
+    out = json_dumps({"a": _Point(float("nan"), datetime.date(2024, 1, 2))})
+    assert out == '{"a":{"x":null,"when":"2024-01-02"}}'
+
+
+def test_json_dumps_serializes_extra_types():
+    uid = uuid.UUID(int=1)
+    out = json.loads(
+        json_dumps(
+            {
+                "dt": datetime.datetime(2024, 1, 2, 3, 4, 5, 123456),
+                "date": datetime.date(2024, 1, 2),
+                "time": datetime.time(3, 4, 5),
+                "enum": _Color.RED,
+                "uuid": uid,
+                "dc": _Point(1.0, datetime.date(2024, 1, 2)),
+            }
+        )
+    )
+    assert out == {
+        "dt": "2024-01-02T03:04:05.123456",
+        "date": "2024-01-02",
+        "time": "03:04:05",
+        "enum": "red",
+        "uuid": str(uid),
+        "dc": {"x": 1.0, "when": "2024-01-02"},
+    }
+
+
+def test_json_dumps_passes_unsupported_types_to_default():
+    assert json_dumps({"a": {1, 2}}, default=sorted) == '{"a":[1,2]}'
+
+
+def test_json_dumps_raises_type_error_without_default():
+    with pytest.raises(TypeError):
+        json_dumps({"a": {1, 2}})
+
+
+def test_json_dumps_raises_on_circular_reference():
+    circular: list = []
+    circular.append(circular)
+    with pytest.raises(ValueError, match="Circular"):
+        json_dumps(circular)
