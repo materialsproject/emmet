@@ -14,6 +14,7 @@ from emmet.core.phonon import (
     NoNacReason,
     PheasyFitRoute,
     PhononMethod,
+    PhononQpointType,
     PhononStabilityClass,
     phonon_version_key,
 )
@@ -41,28 +42,25 @@ class MultiPhononIDQuery(InQuery):
 
 
 class PhononMethodQuery(QueryOperator):
-    """
-    Method to query phonon method
-    """
+    """Query on the phonon method; pheasy unless another method is given."""
 
     def query(
         self,
-        phonon_method: str = Query(
-            None,
-            description="Phonon Method to search for",
+        phonon_method: str | None = Query(
+            PhononMethod.PHEASY.value,
+            description="Phonon method to search for "
+            f"({', '.join(m.value for m in PhononMethod)}). Defaults to pheasy.",
         ),
     ) -> STORE_PARAMS:
-        crit = {}
-        if phonon_method:
-            allowed = [m.value for m in PhononMethod]
-            crit = {"phonon_method": match_case([phonon_method], allowed)[0]}
-
-        return {"criteria": crit}
+        allowed = [m.value for m in PhononMethod]
+        method = match_case([phonon_method or PhononMethod.PHEASY.value], allowed)[0]
+        return {"criteria": {"phonon_method": method}}
 
 
 _STABILITY_CLASSES = ", ".join(c.value for c in PhononStabilityClass)
 _PHEASY_FIT_ROUTES = ", ".join(r.value for r in PheasyFitRoute)
 _NO_NAC_REASONS = ", ".join(r.value for r in NoNacReason)
+_QPOINT_TYPES = ", ".join(t.value for t in PhononQpointType)
 
 
 def _parse_enum_values(enum_cls: type[ValueEnum], values: str) -> list[str]:
@@ -149,6 +147,66 @@ class HasNacQuery(BoolQuery):
         ),
     ) -> STORE_PARAMS:
         return self._prepare_query(has_nac)
+
+
+@dataclass
+class MinFrequencyQpointTypeQuery(InQuery):
+    """Generate a query for where the lowest phonon frequency lies."""
+
+    field_name: str = "min_frequency_qpoint_type"
+    pre_processor: Callable[[str], list[str]] = field(
+        default=partial(_parse_enum_values, PhononQpointType)
+    )
+
+    def query(
+        self,
+        min_frequency_qpoint_type: str | None = Query(
+            None,
+            description=(
+                "Comma-separated list of q-point types of the lowest phonon frequency "
+                f"to query on ({_QPOINT_TYPES})."
+            ),
+        ),
+    ) -> STORE_PARAMS:
+        return self._prepare_query(min_frequency_qpoint_type)
+
+
+@dataclass
+class IsHubbardQuery(BoolQuery):
+    """Generate a query on whether the calculations used DFT+U."""
+
+    field_name: str = "is_hubbard"
+
+    def query(
+        self,
+        is_hubbard: bool | None = Query(
+            None,
+            description=(
+                "Whether the supercell calculations used DFT+U. False matches only "
+                "documents with an explicit False value."
+            ),
+        ),
+    ) -> STORE_PARAMS:
+        return self._prepare_query(is_hubbard)
+
+
+@dataclass
+class IsSpinPolarizedQuery(BoolQuery):
+    """Generate a query on whether the calculations were spin polarized."""
+
+    field_name: str = "is_spin_polarized"
+
+    def query(
+        self,
+        is_spin_polarized: bool | None = Query(
+            None,
+            description=(
+                "Whether the supercell calculations were spin polarized. False matches "
+                "only documents with an explicit False value."
+            ),
+        ),
+    ) -> STORE_PARAMS:
+        return self._prepare_query(is_spin_polarized)
 
 
 @dataclass

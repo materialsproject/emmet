@@ -32,20 +32,19 @@ def _get(client, **params):
 
 
 @pytest.mark.asyncio
-async def test_default_returns_newest_version_or_nothing(client):
+async def test_default_returns_newest_pheasy_version_or_nothing(client):
     res = _get(client)
     assert res.status_code == 200, res.text
     found = sorted(
         (d["identifier"], d["phonon_method"], d.get("version"))
         for d in res.json()["data"]
     )
-    # aaaaaaab has no v1.2 document, so it is not returned by default.
+    # Only pheasy by default; aaaaaaab has no v1.2 document, so it is not returned.
     assert found == [
-        ("aaaaaaaa", "dfpt", None),
         ("aaaaaaaa", "pheasy", "v1.2"),
         ("aaaaaaac", "pheasy", "v1.2"),
     ]
-    assert res.json()["meta"]["total_doc"] == 3
+    assert res.json()["meta"]["total_doc"] == 2
 
 
 @pytest.mark.asyncio

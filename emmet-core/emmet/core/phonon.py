@@ -18,6 +18,7 @@ from emmet.core.base import CalcMeta
 from emmet.core.io.pymatgen import (
     BandStructureSymmLine,
     CompletePhononDos,
+    Incar,
     Kpoint,
     Lattice,
     PhononBandStructureSymmLine,
@@ -115,6 +116,34 @@ class NoNacReason(ValueEnum):
     NO_DIELECTRIC_RUN = "no_dielectric_run"
     IDENTITY_DIELECTRIC_TENSOR = "identity_dielectric_tensor"
     UNUSABLE_DIELECTRIC_RUN = "unusable_dielectric_run"
+
+
+class PhononQpointType(ValueEnum):
+    """Where in the Brillouin zone a q-point lies."""
+
+    GAMMA = "gamma"
+    HIGH_SYMMETRY = "high_symmetry"
+    PATH = "path"
+
+
+# Frequencies below this, in THz, count as imaginary
+IMAGINARY_FREQUENCY_THRESHOLD = -0.1
+# Temperatures, in K, of `PhononThermoGrid`
+THERMO_GRID_TEMPERATURES = tuple(float(t) for t in range(0, 1001, 50))
+
+
+class PhononThermoGrid(BaseModel):
+    """Harmonic thermodynamic properties per mole of atoms, on a temperature grid."""
+
+    temperatures: list[float] = Field(description="Temperatures in K.")
+    entropy: list[float] = Field(description="Entropy in J/(K mol), per mole of atoms.")
+    heat_capacity: list[float] = Field(
+        description="Heat capacity at constant volume in J/(K mol), per mole of atoms."
+    )
+    free_energy: list[float] = Field(
+        description="Helmholtz free energy in kJ/mol, per mole of atoms, including the "
+        "zero-point energy."
+    )
 
 
 class PhononDOS(BandTheoryBase):
@@ -560,6 +589,159 @@ class PhononBS(BandStructure):
         return cls(**phonopy_bandstructure, **kwargs)
 
 
+def _trapezoid_weights(x: np.ndarray) -> np.ndarray:
+    """Weights `w` such that `sum(w * y)` is the trapezoidal integral of `y` over `x`."""
+    weights = np.zeros(len(x))
+    if len(x) > 1:
+        steps = np.diff(x)
+        weights[:-1] += steps / 2
+        weights[1:] += steps / 2
+    return weights
+
+
+def _mean_positive_frequency(
+    frequencies: np.ndarray, densities: np.ndarray
+) -> float | None:
+    """Mean of the positive frequencies, weighted by `densities`; None without weight."""
+    weights = _trapezoid_weights(frequencies) * densities * (frequencies > 0)
+    total = weights.sum()
+    return float((weights * frequencies).sum() / total) if total > 0 else None
+
+
+def _qpoint_type(
+    qpoint: np.ndarray, labelled: list[np.ndarray], tol: float = 1e-5
+) -> PhononQpointType:
+    """Whether a q-point, in direct coordinates, is Gamma, a labelled point, or on the path."""
+    if np.all(np.abs(qpoint - np.rint(qpoint)) < tol):
+        return PhononQpointType.GAMMA
+    if any(np.all(np.abs(qpoint - point) < tol) for point in labelled):
+        return PhononQpointType.HIGH_SYMMETRY
+    return PhononQpointType.PATH
+
+
+def derived_phonon_properties(
+    dos: PhononDOS | None = None,
+    bandstructure: PhononBS | None = None,
+    structure: Structure | None = None,
+    phonon_stability_class: PhononStabilityClass | str | None = None,
+    supercell_matrix: Matrix3D | None = None,
+    incar: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Properties of `PhononBSDOSTask` that are computed from the phonon data.
+
+    Each property is None when its inputs are missing. The thermodynamic properties
+    are None unless `phonon_stability_class` is real_frequencies.
+
+    Args:
+        dos: phonon DOS on a mesh over the full Brillouin zone
+        bandstructure: band structure on the latimer_munro high-symmetry path
+        structure: structure of the DOS and band structure
+        phonon_stability_class: stability class of the band structure
+        supercell_matrix: supercell matrix relative to `structure`
+        incar: VASP INCAR of the supercell calculations
+
+    Returns:
+        dict of the computed fields of `PhononBSDOSTask` to their values
+    """
+    props: dict[str, Any] = {
+        "imaginary_dos_fraction": None,
+        "mean_phonon_frequency": None,
+        "min_element_mean_phonon_frequency": None,
+        "lowest_optical_frequency_gamma": None,
+        "min_frequency_qpoint_type": None,
+        "nsites_supercell": None,
+        "is_hubbard": None,
+        "is_spin_polarized": None,
+        "zero_point_energy": None,
+        "entropy_300K": None,
+        "heat_capacity_300K": None,
+        "free_energy_300K": None,
+        "thermo_grid": None,
+    }
+
+    if dos is not None and dos.frequencies:
+        frequencies = np.asarray(dos.frequencies, dtype=float)
+        densities = np.asarray(dos.densities, dtype=float)
+        weights = _trapezoid_weights(frequencies) * densities
+        if (total := weights.sum()) > 0:
+            props["imaginary_dos_fraction"] = float(
+                weights[frequencies < IMAGINARY_FREQUENCY_THRESHOLD].sum() / total
+            )
+        props["mean_phonon_frequency"] = _mean_positive_frequency(
+            frequencies, densities
+        )
+
+        if dos.projected_densities and structure is not None:
+            by_element: dict[str, np.ndarray] = {}
+            for site, projected in zip(structure, dos.projected_densities):
+                element = site.species_string
+                by_element[element] = by_element.get(element, 0) + np.asarray(
+                    projected, dtype=float
+                )
+            means = [
+                mean
+                for projected in by_element.values()
+                if (mean := _mean_positive_frequency(frequencies, projected))
+                is not None
+            ]
+            props["min_element_mean_phonon_frequency"] = min(means) if means else None
+
+    if bandstructure is not None and bandstructure.frequencies:
+        bands = np.asarray(bandstructure.frequencies, dtype=float)  # (band, q)
+        qpoints = np.asarray(bandstructure.qpoints, dtype=float)
+        gamma = np.all(np.abs(qpoints - np.rint(qpoints)) < 1e-5, axis=1)
+        if gamma.any() and bands.shape[0] > 3:
+            props["lowest_optical_frequency_gamma"] = float(
+                np.sort(bands[:, gamma], axis=0)[3].min()
+            )
+        if bandstructure.labels_dict:
+            labelled = [
+                np.asarray(p, dtype=float) for p in bandstructure.labels_dict.values()
+            ]
+            lowest = bands.min(axis=0)  # per q-point
+            candidates = np.flatnonzero(lowest <= lowest.min() + 1e-4)
+            types = {_qpoint_type(qpoints[i], labelled) for i in candidates}
+            props["min_frequency_qpoint_type"] = next(
+                t for t in PhononQpointType if t in types
+            )
+
+    if supercell_matrix is not None and structure is not None:
+        props["nsites_supercell"] = int(
+            round(abs(np.linalg.det(np.asarray(supercell_matrix, dtype=float))))
+            * len(structure)
+        )
+
+    if incar is not None:
+        props["is_hubbard"] = bool(incar.get("LDAU", False))
+        props["is_spin_polarized"] = int(incar.get("ISPIN", 1)) == 2
+
+    stable = phonon_stability_class is not None and (
+        PhononStabilityClass(phonon_stability_class)
+        == PhononStabilityClass.REAL_FREQUENCIES
+    )
+    if stable and dos is not None and dos.frequencies and structure is not None:
+        pmg_dos = PhononDosObject(frequencies=dos.frequencies, densities=dos.densities)
+        nsites = len(structure)
+        temperatures = list(THERMO_GRID_TEMPERATURES)
+        grid = PhononThermoGrid(
+            temperatures=temperatures,
+            entropy=[pmg_dos.entropy(t) / nsites for t in temperatures],
+            heat_capacity=[pmg_dos.cv(t) / nsites for t in temperatures],
+            free_energy=[
+                pmg_dos.helmholtz_free_energy(t) / nsites / 1000 for t in temperatures
+            ],
+        )
+        props.update(
+            thermo_grid=grid,
+            zero_point_energy=pmg_dos.zero_point_energy() / nsites / 1000,
+            entropy_300K=pmg_dos.entropy(300) / nsites,
+            heat_capacity_300K=pmg_dos.cv(300) / nsites,
+            free_energy_300K=pmg_dos.helmholtz_free_energy(300) / nsites / 1000,
+        )
+
+    return props
+
+
 class SumRuleChecks(BaseModel):
     """Container class for defining sum rule checks."""
 
@@ -763,6 +945,83 @@ class PhononBSDOSTask(StructureMetadata):
         "each lattice direction than the supercell of an earlier phonon calculation of the same material.",
     )
 
+    imaginary_dos_fraction: float | None = Field(
+        None,
+        description="Fraction of the integrated phonon DOS at frequencies below -0.1 THz. The DOS is "
+        "sampled on a mesh over the full Brillouin zone.",
+    )
+
+    mean_phonon_frequency: float | None = Field(
+        None,
+        description="Mean of the positive phonon frequencies in THz, weighted by the phonon DOS.",
+    )
+
+    min_element_mean_phonon_frequency: float | None = Field(
+        None,
+        description="Lowest of the per-element mean phonon frequencies in THz. The mean of an element "
+        "is weighted by its projected phonon DOS, over positive frequencies.",
+    )
+
+    lowest_optical_frequency_gamma: float | None = Field(
+        None,
+        description="Fourth-lowest phonon frequency at Gamma in THz, on the latimer_munro "
+        "high-symmetry path: the lowest optical mode. With several Gamma points on the path "
+        "(e.g., approached from different directions with non-analytical correction), the lowest "
+        "value. None for structures with one site.",
+    )
+
+    min_frequency_qpoint_type: PhononQpointType | None = Field(
+        None,
+        description="Where the lowest phonon frequency on the latimer_munro high-symmetry path lies: "
+        "gamma, another labelled high-symmetry point, or elsewhere on the path. If several q-points "
+        "are within 1e-4 THz of the lowest frequency, gamma comes first, then high_symmetry, then "
+        "path. None if the band structure has no high-symmetry labels.",
+    )
+
+    nsites_supercell: int | None = Field(
+        None, description="Number of sites in the supercell of the calculation."
+    )
+
+    is_hubbard: bool | None = Field(
+        None,
+        description="Whether the supercell calculations used DFT+U (VASP LDAU).",
+    )
+
+    is_spin_polarized: bool | None = Field(
+        None,
+        description="Whether the supercell calculations were spin polarized (VASP ISPIN = 2).",
+    )
+
+    zero_point_energy: float | None = Field(
+        None,
+        description="Zero-point energy in kJ/mol, per mole of atoms. None if "
+        "phonon_stability_class is not real_frequencies.",
+    )
+
+    entropy_300K: float | None = Field(
+        None,
+        description="Entropy at 300 K in J/(K mol), per mole of atoms. None if "
+        "phonon_stability_class is not real_frequencies.",
+    )
+
+    heat_capacity_300K: float | None = Field(
+        None,
+        description="Heat capacity at constant volume at 300 K in J/(K mol), per mole of atoms. None if "
+        "phonon_stability_class is not real_frequencies.",
+    )
+
+    free_energy_300K: float | None = Field(
+        None,
+        description="Helmholtz free energy at 300 K in kJ/mol, per mole of atoms, including the "
+        "zero-point energy. None if phonon_stability_class is not real_frequencies.",
+    )
+
+    thermo_grid: PhononThermoGrid | None = Field(
+        None,
+        description="Entropy, heat capacity, and Helmholtz free energy from 0 to 1000 K in 50 K steps, "
+        "per mole of atoms. None if phonon_stability_class is not real_frequencies.",
+    )
+
     version: str | None = Field(
         None,
         description="Release version of Materials Project's Harmonic Phonon Database (e.g., 'v1.1' or "
@@ -938,10 +1197,21 @@ class PhononBSDOSDoc(PhononBSDOSTask):
         epsilon_static_file: FSPathType | None = None,
         epsilon_static_and_born_file: FSPathType | None = None,
         phonopy_output_file: FSPathType | None = None,
+        incar_file: FSPathType | None = None,
+        derived_bandstructure: PhononBS | None = None,
         **kwargs,
     ) -> Self:
         """
         Create a PhononBSDOSDoc from a list of explicit Phonopy/Pheasy file paths.
+
+        The fields returned by `derived_phonon_properties` are computed from the parsed
+        data, unless passed in `kwargs`.
+
+        Parameters
+        -----------
+        incar_file (FSPathType or None) : VASP INCAR of the supercell calculations
+        derived_bandstructure (PhononBS or None) : band structure on the latimer_munro
+            path, for the derived properties. Defaults to the parsed band structure.
         """
 
         try:
@@ -1031,6 +1301,22 @@ class PhononBSDOSDoc(PhononBSDOSTask):
                 }
             )
 
+        incar = None
+        if incar_file:
+            incar = dict(Incar.from_file(incar_file))
+        derived = derived_phonon_properties(
+            dos=cls_config.get("phonon_dos"),
+            bandstructure=derived_bandstructure
+            or cls_config.get("phonon_bandstructure"),
+            structure=cls_config["structure"],
+            phonon_stability_class=kwargs.get("phonon_stability_class"),
+            supercell_matrix=kwargs.get(
+                "supercell_matrix", cls_config.get("supercell_matrix")
+            ),
+            incar=incar,
+        )
+        cls_config.update({k: v for k, v in derived.items() if k not in kwargs})
+
         return cls.from_structure(cls_config["structure"], **cls_config, **kwargs)
 
     @classmethod
@@ -1049,7 +1335,7 @@ class PhononBSDOSDoc(PhononBSDOSTask):
             using this.
         """
         phonon_path = Path(phonon_dir).resolve()
-        file_paths = {}
+        file_paths: dict[str, Any] = {}
         for k, file_name in DEFAULT_PHONON_FILES.items():
             file_path = phonon_path / kwargs.pop(f"{k}_file", file_name)
             if (file_path := Path(zpath(file_path))).exists():

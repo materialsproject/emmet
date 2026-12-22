@@ -5,6 +5,9 @@ from emmet.api.query_operator import NumericQuery
 from emmet.api.routes.materials.phonon.query_operators import (
     EnlargedSupercellQuery,
     HasNacQuery,
+    IsHubbardQuery,
+    IsSpinPolarizedQuery,
+    MinFrequencyQpointTypeQuery,
     NoNacReasonQuery,
     PheasyFitRouteQuery,
     PhononMethodQuery,
@@ -19,7 +22,9 @@ def test_phonon_method_query():
 
     assert op.query(phonon_method="pheasy") == {"criteria": {"phonon_method": "pheasy"}}
     assert op.query(phonon_method="PHEASY") == {"criteria": {"phonon_method": "pheasy"}}
-    assert op.query(phonon_method=None) == {"criteria": {}}
+    assert op.query(phonon_method="dfpt") == {"criteria": {"phonon_method": "dfpt"}}
+    # pheasy unless another method is given
+    assert op.query(phonon_method=None) == {"criteria": {"phonon_method": "pheasy"}}
 
     with pytest.raises(HTTPException) as exc:
         op.query(phonon_method="foo")
@@ -66,6 +71,15 @@ def test_phonon_numeric_query_fields():
         "debye_temperature",
         "pheasy_fit_rmse",
         "pheasy_fit_relative_error",
+        "imaginary_dos_fraction",
+        "mean_phonon_frequency",
+        "min_element_mean_phonon_frequency",
+        "lowest_optical_frequency_gamma",
+        "nsites_supercell",
+        "zero_point_energy",
+        "entropy_300K",
+        "heat_capacity_300K",
+        "free_energy_300K",
     ):
         assert f"{field_name}_min" in op.mapping
         assert f"{field_name}_max" in op.mapping
@@ -102,6 +116,23 @@ def test_has_nac_query():
     assert op.query(has_nac=None) == {"criteria": {}}
     assert op.query(has_nac=True) == {"criteria": {"has_nac": True}}
     assert op.query(has_nac=False) == {"criteria": {"has_nac": False}}
+
+
+def test_min_frequency_qpoint_type_query():
+    op = MinFrequencyQpointTypeQuery()
+
+    assert op.query(min_frequency_qpoint_type=None) == {"criteria": {}}
+    assert op.query(min_frequency_qpoint_type="GAMMA, high_symmetry") == {
+        "criteria": {"min_frequency_qpoint_type": {"$in": ["gamma", "high_symmetry"]}}
+    }
+    with pytest.raises(HTTPException) as exc_info:
+        op.query(min_frequency_qpoint_type="zone_boundary")
+    assert exc_info.value.status_code == 422
+
+
+def test_hubbard_and_spin_queries():
+    assert IsHubbardQuery().query(is_hubbard=True) == {"criteria": {"is_hubbard": True}}
+    assert IsSpinPolarizedQuery().query(is_spin_polarized=None) == {"criteria": {}}
 
 
 def test_no_nac_reason_query():

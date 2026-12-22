@@ -18,7 +18,9 @@ from emmet.core.phonon import (
     PheasyFitRoute,
     PhononBSDOSDoc,
     PhononDOS,
+    PhononQpointType,
     PhononStabilityClass,
+    derived_phonon_properties,
     phonon_version_key,
 )
 from emmet.core.testing_utils import assert_schemas_equal
@@ -157,6 +159,15 @@ def test_arrow(tmp_dir, legacy_ph_task):
         enlarged_supercell_used=True,
         version="v1.2",
     )
+    ph_doc = ph_doc.model_copy(
+        update=derived_phonon_properties(
+            ph_doc.phonon_dos,
+            ph_doc.phonon_bandstructure,
+            ph_doc.structure,
+            "real_frequencies",
+            incar={"LDAU": True, "ISPIN": 2},
+        )
+    )
     arrow_struct = pa.scalar(
         ph_doc.model_dump(context={"format": "arrow"}), type=arrowize(PhononBSDOSDoc)
     )
@@ -175,6 +186,9 @@ def test_arrow(tmp_dir, legacy_ph_task):
     assert test_arrow_doc.no_nac_reason is NoNacReason.NO_DIELECTRIC_RUN
     assert test_arrow_doc.enlarged_supercell_used is True
     assert test_arrow_doc.version == "v1.2"
+    assert test_arrow_doc.thermo_grid == ph_doc.thermo_grid
+    assert test_arrow_doc.min_frequency_qpoint_type is ph_doc.min_frequency_qpoint_type
+    assert test_arrow_doc.is_hubbard is True
 
     # test primitive structure caching
     assert test_arrow_doc.phonon_bandstructure._primitive_structure is None
@@ -244,3 +258,51 @@ def test_phonon_version_key_orders_numerically():
 def test_phonon_version_key_rejects_malformed(bad):
     with pytest.raises(ValueError):
         phonon_version_key(bad)
+
+
+def test_derived_phonon_properties(legacy_ph_task):
+    doc = PhononBSDOSDoc.migrate_fields(**deepcopy(legacy_ph_task))
+    dos, bs, structure = doc.phonon_dos, doc.phonon_bandstructure, doc.structure
+    nsites = len(structure)
+
+    props = derived_phonon_properties(
+        dos,
+        bs,
+        structure,
+        "real_frequencies",
+        supercell_matrix=[[2, 0, 0], [0, 2, 0], [0, 0, 2]],
+        incar={"LDAU": False, "ISPIN": 2},
+    )
+
+    freqs, dens = np.array(dos.frequencies), np.array(dos.densities)
+    positive = freqs > 0
+    assert props["mean_phonon_frequency"] == pytest.approx(
+        np.trapezoid(freqs[positive] * dens[positive], freqs[positive])
+        / np.trapezoid(dens[positive], freqs[positive]),
+        rel=1e-2,
+    )
+    assert 0 <= props["imaginary_dos_fraction"] <= 1
+
+    qpoints = np.array(bs.qpoints)
+    gamma = np.all(np.abs(qpoints - np.rint(qpoints)) < 1e-5, axis=1)
+    assert props["lowest_optical_frequency_gamma"] == pytest.approx(
+        np.sort(np.array(bs.frequencies)[:, gamma], axis=0)[3].min()
+    )
+    assert isinstance(props["min_frequency_qpoint_type"], PhononQpointType)
+    assert props["nsites_supercell"] == 8 * nsites
+    assert props["is_hubbard"] is False and props["is_spin_polarized"] is True
+
+    pmg_dos = PmgPhononDos(dos.frequencies, dos.densities)
+    assert props["entropy_300K"] == pytest.approx(pmg_dos.entropy(300) / nsites)
+    assert props["zero_point_energy"] == pytest.approx(
+        pmg_dos.zero_point_energy() / nsites / 1000
+    )
+    grid = props["thermo_grid"]
+    assert grid.temperatures[0] == 0 and grid.temperatures[-1] == 1000
+    assert len(grid.temperatures) == len(grid.entropy) == 21
+    assert grid.free_energy[0] == pytest.approx(props["zero_point_energy"])
+
+    # thermodynamic properties only for dynamically stable structures
+    unstable = derived_phonon_properties(dos, bs, structure, "imag_optical")
+    assert unstable["thermo_grid"] is None and unstable["entropy_300K"] is None
+    assert unstable["mean_phonon_frequency"] == props["mean_phonon_frequency"]
