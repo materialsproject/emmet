@@ -41,6 +41,9 @@ class MultiPhononIDQuery(InQuery):
         return self._prepare_query(identifiers)
 
 
+_PHONON_METHODS = ", ".join(m.value for m in PhononMethod)
+
+
 class PhononMethodQuery(QueryOperator):
     """Query on the phonon method; pheasy unless another method is given."""
 
@@ -49,7 +52,7 @@ class PhononMethodQuery(QueryOperator):
         phonon_method: str | None = Query(
             PhononMethod.PHEASY.value,
             description="Phonon method to search for "
-            f"({', '.join(m.value for m in PhononMethod)}). Defaults to pheasy.",
+            f"({_PHONON_METHODS}). Defaults to pheasy.",
         ),
     ) -> STORE_PARAMS:
         allowed = [m.value for m in PhononMethod]
@@ -303,9 +306,9 @@ class PhononVersionQuery(InQuery):
                 "Comma-separated list of release versions of Materials Project's Harmonic "
                 "Phonon Database to query on (e.g., 'v1.1' or 'v1.2'), matched "
                 "case-insensitively. Unknown versions return an error. Only pheasy data "
-                "has release versions. Defaults to the "
-                "latest release. Data without a release version, such as dfpt, is only "
-                "returned by queries that do not set this parameter."
+                "has release versions. Defaults to the latest release. Data without a "
+                "release version, such as dfpt (`phonon_method=dfpt`), is only returned "
+                "by queries that do not set this parameter."
             ),
         ),
     ) -> STORE_PARAMS:
