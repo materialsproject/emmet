@@ -10,6 +10,7 @@ from pydantic.json_schema import SkipJsonSchema
 from emmet.core.electronic_structure import BandstructureData, DosData
 from emmet.core.material import PropertyOrigin
 from emmet.core.material_property import PropertyDoc
+from emmet.core.phonon import PhononStabilityClass
 from emmet.core.thermo import DecompositionProduct
 from emmet.core.types.enums import ValueEnum, XasEdge, XasType
 from emmet.core.types.pymatgen_types.element_adapter import ElementType
@@ -289,6 +290,28 @@ class PhononSummary(PropModel):
     phonon_IDs: dict[str, list[TaskIdentifierType]] | None = Field(
         None,
         description="Identfiers for phonon documents associated with this material.",
+    )
+    phonon_stability_class: PhononStabilityClass | None = Field(
+        None,
+        description="Phonon stability class from the newest release of Materials Project's Harmonic "
+        "Phonon Database. A frequency below -0.1 THz counts as imaginary.",
+    )
+    min_frequency: float | None = Field(
+        None,
+        description="Lowest phonon frequency on the latimer_munro high-symmetry path in THz, from the "
+        "newest release of Materials Project's Harmonic Phonon Database. Imaginary frequencies are "
+        "negative.",
+    )
+    phonon_debye_temperature: float | None = Field(
+        None,
+        description="Debye temperature in K from the phonon DOS, from the newest release of Materials "
+        "Project's Harmonic Phonon Database. None if phonon_stability_class is not real_frequencies "
+        "or the fit fails.",
+    )
+    phonon_version: str | None = Field(
+        None,
+        description="Release version of Materials Project's Harmonic Phonon Database (e.g., 'v1.2') that "
+        "phonon_stability_class, min_frequency, and phonon_debye_temperature come from.",
     )
 
 
