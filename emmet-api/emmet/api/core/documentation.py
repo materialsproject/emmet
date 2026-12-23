@@ -116,8 +116,9 @@ tags_meta = [
             [Sahasrabuddhe *et al.*](https://doi.org/10.26434/chemrxiv.15004632). \
             Note that phonon data has not been calculated for all materials in the Materials \
             Project database. See the `PhononBSDOSTask` schema for a full list of fields returned by this route. \
-            By default, only the latest release of Materials Project's Harmonic Phonon Database is returned \
-            (plus data without a release version, such as dfpt); use `version` to select other releases. \
+            By default, only pheasy data from the latest release of Materials Project's Harmonic Phonon \
+            Database is returned; use `phonon_method` and `version` to select other methods and releases. \
+            Data without a release version, such as dfpt, is returned with `phonon_method=dfpt` when `version` is not set. \
             Phonon band structures, densities of states, and force constants are not served by this route. \
             They are available as Delta Lake tables in the public `materialsproject-parsed` bucket \
             (AWS Open Data, e.g. `aws s3 ls --no-sign-request s3://materialsproject-parsed/core/phonon/`), keyed by \
