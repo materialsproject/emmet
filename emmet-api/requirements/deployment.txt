@@ -16,9 +16,9 @@ bibtexparser==2.1.0
     # via pymatgen-core
 blake3==1.0.12
     # via emmet-core
-boto3==1.45.2
+boto3==1.45.7
     # via emmet-api (emmet/emmet-api/pyproject.toml)
-botocore==1.45.2
+botocore==1.45.7
     # via
     #   boto3
     #   s3transfer
@@ -40,11 +40,11 @@ ddtrace==4.8.2
     # via emmet-api (emmet/emmet-api/pyproject.toml)
 dnspython==2.9.2
     # via pymongo
-emmet-core==0.88.4
+emmet-core==0.88.5rc0
     # via emmet-api (emmet/emmet-api/pyproject.toml)
 envier==0.6.1
     # via ddtrace
-fastapi==0.168.1
+fastapi==0.168.4
     # via emmet-api (emmet/emmet-api/pyproject.toml)
 fonttools==4.69.1
     # via matplotlib
@@ -56,7 +56,7 @@ idna==3.22
     # via
     #   anyio
     #   requests
-imageio==2.38.2
+imageio==2.39.0
     # via scikit-image
 inflect==7.6.0
     # via emmet-core
@@ -116,7 +116,7 @@ numpy==2.4.6
     #   shapely
     #   spglib
     #   tifffile
-opentelemetry-api==1.46.1
+opentelemetry-api==1.46.2
     # via
     #   ddtrace
     #   fastapi
@@ -125,6 +125,7 @@ orjson==3.13.0
 packaging==26.4
     # via
     #   gunicorn
+    #   imageio
     #   lazy-loader
     #   matplotlib
     #   plotly
@@ -201,7 +202,7 @@ requests==2.34.2
     #   pymatgen-io-validation
 ruamel-yaml==0.19.1
     # via monty
-s3transfer==0.19.4
+s3transfer==0.19.5
     # via boto3
 scikit-image==0.26.0
     # via pymatgen-analysis-defects
@@ -219,7 +220,7 @@ shapely==2.2.0
     #   pymatgen-analysis-alloys
 spglib==2.8.0
     # via pymatgen-core
-starlette==1.10.0
+starlette==1.11.2
     # via fastapi
 sympy==1.14.0
     # via pymatgen-core
