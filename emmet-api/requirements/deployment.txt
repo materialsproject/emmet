@@ -16,9 +16,9 @@ bibtexparser==2.1.0
     # via pymatgen-core
 blake3==1.0.12
     # via emmet-core
-boto3==1.45.7
+boto3==1.45.8
     # via emmet-api (emmet/emmet-api/pyproject.toml)
-botocore==1.45.7
+botocore==1.45.8
     # via
     #   boto3
     #   s3transfer
@@ -142,7 +142,7 @@ pillow==13.0.0
     #   imageio
     #   matplotlib
     #   scikit-image
-plotly==7.2.0
+plotly==7.3.0
     # via
     #   pymatgen-analysis-defects
     #   pymatgen-core
