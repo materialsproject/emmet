@@ -24,6 +24,9 @@ from emmet.api.routes.materials.materials.query_operators import (
 from emmet.api.routes.materials.oxidation_states.query_operators import (
     PossibleOxiStateQuery,
 )
+from emmet.api.routes.materials.phonon.query_operators import (
+    PhononStabilityClassQuery,
+)
 from emmet.api.routes.materials.summary.hint_scheme import SummaryHintScheme
 from emmet.api.routes.materials.summary.query_operators import (
     HasPropsQuery,
@@ -62,6 +65,7 @@ def summary_resource(summary_store):
             BulkModulusQuery(),
             ShearModulusQuery(),
             ReconstructedQuery(),
+            PhononStabilityClassQuery(),
             HasPropsQuery(),
             DeprecationQuery(),
             PaginationQuery(),
