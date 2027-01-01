@@ -59,8 +59,10 @@ def safe_entry_point() -> None:
         emmet()
     except EmmetCliError as e:
         click.secho(str(e), fg="red")
+        sys.exit(1)
     except Exception as e:
         logger.info(e, exc_info=True)
+        sys.exit(1)
 
 
 # Add commands
